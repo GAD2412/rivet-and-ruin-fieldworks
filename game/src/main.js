@@ -38,7 +38,6 @@ const held = new Set();
 const params = new URLSearchParams(location.search);
 const shot = params.get('scene');
 let shotFrameCount = 0;
-let shotCollapseTimer = false;
 
 for (const part of MATERIALS) {
   const button = document.createElement('button');
@@ -148,6 +147,8 @@ function stopSimulation() {
 
 function finishSimulation(state) {
   if (state !== 'passed' && state !== 'failed') return;
+  clearTimeout(toastTimer);
+  ui.toast.classList.remove('show');
   mode = 'report';
   const { evaluation } = transitionResult(contract, world);
   const passed = state === 'passed';
@@ -442,13 +443,12 @@ function takeScreenshotScene() {
     ui['mode-button'].classList.remove('active');
     ui['run-button'].textContent = 'Ⅱ PAUSE';
     controls = { drive: 1, boost: true };
-    shotCollapseTimer = true;
-    setTimeout(() => {
-      if (!shotCollapseTimer) return;
-      const joint = world.joints.find((item) => item.material === 'timber');
-      if (!joint) return;
+    for (let frame = 0; frame < 180; frame += 1) world.step(STEP, controls);
+    const joint = world.joints.find((item) => item.material === 'timber');
+    if (joint) {
       joint.rest = Math.max(1, joint.rest * 0.08);
-    }, 850);
+      for (let frame = 0; frame < 12; frame += 1) world.step(STEP, controls);
+    }
     return;
   }
   if (shot === 'result') {
