@@ -137,3 +137,27 @@ test('edit and retry restores the complete pre-test blueprint after a snap', () 
   world.restoreBuild();
   assert.deepEqual(world.snap(), blueprint);
 });
+
+test('Mill Gap fractures under the moving cart, then clears with one steel tie', () => {
+  const contract = CONTRACTS[0];
+  const world = createWorld(contract);
+  buildStarter(world, contract, { unbraced: true });
+  const original = world.snap();
+
+  assert.equal(runContract(world).state, 'failed');
+  const fracture = world.runOrigin.firstBreak;
+  assert.ok(fracture);
+  assert.ok(fracture.load >= 1);
+  assert.ok(fracture.cartX > world.runOrigin.x + 150 && fracture.cartX < contract.targetX);
+  assert.ok(world.runOrigin.deckLost);
+
+  world.restoreBuild();
+  assert.deepEqual(world.snap(), original);
+  const crown = world.nodes.findIndex((node) => node.tag === 'brace');
+  const deck = world.nodes.findIndex((node) => node.tag === 'deck');
+  world.connect(crown, deck, 'steel');
+
+  assert.equal(runContract(world).evaluation.stars, 3);
+  assert.equal(world.runOrigin.firstBreak, undefined);
+  assert.equal(world.nodes.find((node) => node.payload).x, contract.targetX);
+});

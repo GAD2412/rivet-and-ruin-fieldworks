@@ -47,6 +47,17 @@ export function createRenderer(canvas) {
     sky.addColorStop(1, '#262d28');
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
+    if (world.contract.kind === 'bridge') {
+      const light = context.createRadialGradient(width * .58, 215, 12, width * .58, 215, 330);
+      light.addColorStop(0, '#a7784860');
+      light.addColorStop(1, '#79533700');
+      context.fillStyle = light;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#c9935866';
+      context.beginPath();
+      context.arc(width * .58, 238, 49, 0, Math.PI * 2);
+      context.fill();
+    }
     context.fillStyle = COLORS.hill;
     context.beginPath();
     context.moveTo(0, GROUND_Y - 70);
@@ -57,6 +68,17 @@ export function createRenderer(canvas) {
     context.lineTo(width, height);
     context.lineTo(0, height);
     context.fill();
+    if (world.contract.kind === 'bridge') {
+      context.fillStyle = '#222a29';
+      for (const [fraction, towerHeight] of [[.2, 145], [.27, 100], [.69, 112], [.77, 166]]) {
+        const x = width * fraction;
+        context.fillRect(x, 495 - towerHeight, 13, towerHeight);
+        context.fillRect(x - 24, 458, 90, 48);
+        context.fillStyle = '#846744';
+        for (let pane = 0; pane < 4; pane += 1) context.fillRect(x - 15 + 19 * pane, 472, 9, 7);
+        context.fillStyle = '#222a29';
+      }
+    }
     context.fillStyle = COLORS.ground;
     context.fillRect(0, GROUND_Y, width, height - GROUND_Y);
     context.strokeStyle = COLORS.grid;
@@ -95,8 +117,8 @@ export function createRenderer(canvas) {
       context.stroke();
       context.setLineDash([]);
       context.fillStyle = '#e5b866';
-      context.font = '10px ui-monospace, monospace';
-      context.fillText('DELIVERY MARK', markerX + 8, GROUND_Y - 128);
+      context.font = 'bold 12px ui-monospace, monospace';
+      context.fillText(kind === 'bridge' ? 'DELIVERY' : 'DELIVERY MARK', markerX - 44, GROUND_Y - 130);
     }
   }
 
@@ -109,10 +131,24 @@ export function createRenderer(canvas) {
     const ay = a.y;
     const by = b.y;
     if (Math.max(ax, bx) * zoom + offsetX < -50 || Math.min(ax, bx) * zoom + offsetX > width + 50) return;
-    const color = joint.broken ? '#d95343' : stressVisible && joint.load > 0.55 ? stressColor(joint.load) : part.color;
-    context.lineWidth = selected ? 7 : joint.material === 'steel' ? 6 : joint.material === 'timber' ? 7 : 3;
+    if (joint.broken) {
+      context.lineWidth = 8;
+      context.lineCap = 'butt';
+      context.strokeStyle = '#d27147';
+      const dx = bx - ax;
+      const dy = by - ay;
+      context.beginPath();
+      context.moveTo(ax, ay);
+      context.lineTo(ax + dx * .41, ay + dy * .41 + 9);
+      context.moveTo(bx - dx * .41, by - dy * .41 + 14);
+      context.lineTo(bx, by);
+      context.stroke();
+      return;
+    }
+    const color = stressVisible && joint.load > 0.55 ? stressColor(joint.load) : part.color;
+    context.lineWidth = selected ? 7 : joint.material === 'steel' ? 7 : joint.material === 'timber' ? 9 : 3;
     context.lineCap = 'round';
-    context.strokeStyle = joint.broken ? 'rgba(217, 83, 67, .78)' : color;
+    context.strokeStyle = color;
     context.beginPath();
     if (joint.material === 'cable') {
       const mx = (ax + bx) / 2 + Math.sin(joint.angle) * 5;
@@ -164,21 +200,41 @@ export function createRenderer(canvas) {
         context.fill();
       }
     }
-    if (joint.broken) {
-      context.strokeStyle = 'rgba(240, 93, 72, .62)';
-      context.lineWidth = 1;
-      context.beginPath();
-      context.arc((ax + bx) / 2, (ay + by) / 2, 13 + Math.sin(performance.now() * 0.012) * 3, 0, Math.PI * 2);
-      context.stroke();
-    }
   }
 
-  function drawNodes(nodes) {
+  function drawCart(x, y) {
+    context.save();
+    context.translate(x, y);
+    context.fillStyle = '#a57441';
+    context.strokeStyle = '#ffe0a5';
+    context.lineWidth = 1.5;
+    context.fillRect(-15, -17, 30, 19);
+    context.strokeRect(-15, -17, 30, 19);
+    context.beginPath();
+    context.moveTo(-14, -16);
+    context.lineTo(14, 1);
+    context.moveTo(14, -16);
+    context.lineTo(-14, 1);
+    context.stroke();
+    context.fillStyle = '#34393a';
+    context.fillRect(-20, 2, 40, 5);
+    for (const wheel of [-12, 12]) {
+      context.beginPath();
+      context.arc(wheel, 8, 4.5, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawNodes(nodes, bridge) {
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i];
       const x = node.x - cameraX;
       if (x * zoom + offsetX < -32 || x * zoom + offsetX > width + 32) continue;
-      if (node.payload) {
+      if (node.payload && bridge) {
+        drawCart(x, node.y);
+      } else if (node.payload) {
         context.save();
         context.translate(x, node.y);
         context.rotate(Math.sin(node.x * 0.01) * 0.06);
@@ -296,18 +352,24 @@ export function createRenderer(canvas) {
 
   function follow(world, mode) {
     if (!world.nodes.length) return;
+    if (world.contract.kind === 'bridge') {
+      cameraX = 620;
+      zoom = Math.min(1.24, Math.max(.55, (width - 450) / 670), height / 475);
+      offsetX = width * .47;
+      offsetY = Math.min(GROUND_Y, height - 95) - GROUND_Y * zoom;
+      return;
+    }
     const cargo = world.nodes.find((node) => node.payload);
     const xs = world.nodes.map((node) => node.x);
-    if (mode === 'build' && world.contract.kind === 'bridge') xs.push(world.contract.targetX);
     const min = Math.min(...xs);
     const max = Math.max(...xs);
     const sceneWidth = Math.max(240, width - 510);
     const nextZoom = Math.min(mode === 'build' ? 1.15 : 2.1, sceneWidth / Math.max(300, max - min + 55), height / 475);
-    const center = mode === 'build' && world.contract.kind === 'bridge' ? 620 : (max + min) / 2;
+    const center = (max + min) / 2;
     if (mode !== 'build' || !cameraX) {
       zoom = nextZoom;
       cameraX = center;
-      if (mode !== 'build' && cargo && world.contract.kind !== 'bridge') cameraX = (center * 2 + cargo.x) / 3;
+      if (mode !== 'build' && cargo) cameraX = (center * 2 + cargo.x) / 3;
     }
     offsetX = width * 0.47;
     offsetY = Math.min(GROUND_Y, height - 95) - GROUND_Y * zoom;
@@ -316,15 +378,29 @@ export function createRenderer(canvas) {
   function drawTerrain(world) {
     const floor = GROUND_Y;
     if (world.contract.kind === 'bridge') {
+      const water = context.createLinearGradient(0, floor - 23, 0, floor + 46);
+      water.addColorStop(0, '#3a5551');
+      water.addColorStop(1, '#15282c');
+      context.fillStyle = water;
+      context.fillRect(225 - cameraX, floor - 6, 790, 38);
+      context.fillStyle = '#708b79';
+      for (let ripple = 0; ripple < 15; ripple += 1) {
+        context.fillRect(337 + ripple * 39 - cameraX, floor + 2 + (ripple % 3) * 6, 17, 1);
+      }
       for (const edge of [330, 910]) {
         const x = edge - cameraX;
         const left = edge < 620 ? x - 102 : x;
         const y = 496;
-        context.fillStyle = '#343934';
+        context.fillStyle = '#48463b';
         context.fillRect(left, y, 102, floor - y);
         context.strokeStyle = '#6e7464';
         context.lineWidth = 3;
         context.strokeRect(left, y, 102, floor - y);
+        context.fillStyle = '#b58d51';
+        context.fillRect(left, y - 3, 102, 4);
+        context.fillStyle = '#d6c18d';
+        context.font = 'bold 9px ui-monospace, monospace';
+        context.fillText(edge === 330 ? 'LOADING BAY' : 'FAR BANK', left + 17, y + 22);
         context.lineWidth = 1;
         for (let layer = 1; layer < 4; layer += 1) {
           const seam = y + layer * 23;
@@ -348,6 +424,44 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawBridgeGuide(world, phase) {
+    if (world.contract.kind !== 'bridge') return;
+    const fracture = world.runOrigin?.firstBreak;
+    if (fracture) {
+      const x = fracture.x - cameraX;
+      const y = fracture.y;
+      context.lineWidth = 2;
+      context.strokeStyle = '#ff9c64';
+      context.beginPath();
+      context.arc(x, y, 21, 0, Math.PI * 2);
+      context.moveTo(x + 12, y - 18);
+      context.lineTo(x + 38, y - 43);
+      context.stroke();
+      context.fillStyle = '#ffd2a1';
+      context.font = 'bold 12px ui-monospace, monospace';
+      context.fillText('FIRST FRACTURE', x - 43, y - 51);
+      return;
+    }
+    if (phase !== 'build') return;
+    const crown = world.nodes.findIndex((node) => node.tag === 'brace');
+    const deck = world.nodes.findIndex((node) => node.tag === 'deck');
+    if (crown < 0 || deck < 0 || world.joints.some(({ a, b }) =>
+      (a === crown && b === deck) || (b === crown && a === deck))) return;
+    const a = world.nodes[crown];
+    const b = world.nodes[deck];
+    context.strokeStyle = '#e8b96e';
+    context.lineWidth = 1.5;
+    context.setLineDash([3, 6]);
+    context.beginPath();
+    context.moveTo(a.x - cameraX, a.y);
+    context.lineTo(b.x - cameraX, b.y);
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = '#f0c983';
+    context.font = 'bold 11px ui-monospace, monospace';
+    context.fillText('STEEL TIE', a.x - cameraX + 11, (a.y + b.y) / 2);
+  }
+
   function draw(world, state = {}) {
     follow(world, state.mode);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -356,7 +470,7 @@ export function createRenderer(canvas) {
     drawTerrain(world);
     const nodes = world.nodes;
     for (const joint of world.joints) drawJoint(joint, nodes, joint === state.selectedJoint);
-    drawNodes(nodes);
+    drawNodes(nodes, world.contract.kind === 'bridge');
     if (stressVisible) drawForces(world);
     for (const rock of world.rocks) {
       context.fillStyle = '#a69071';
@@ -365,6 +479,7 @@ export function createRenderer(canvas) {
       context.fill();
     }
     drawEffects(world, state.controls ?? {});
+    drawBridgeGuide(world, state.mode);
     if (aim && pointer && mode === 'build') {
       context.setLineDash([4, 4]);
       context.strokeStyle = '#e5b866';

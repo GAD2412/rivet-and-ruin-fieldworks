@@ -8,7 +8,7 @@ export const MATERIALS = [
 ];
 
 export const CONTRACTS = [
-  { id: 'span', title: 'The mill gap', goal: 'Build a continuous deck so the test cart reaches the far bank.', budget: 170, maxParts: 18, targetX: 850, payload: 14, kind: 'bridge', score: 'span' },
+  { id: 'span', title: 'The mill gap', goal: 'Get the loaded cart to the far bank. Test the span, then brace the deck if it fails.', budget: 170, maxParts: 18, targetX: 910, payload: 14, kind: 'bridge', score: 'span' },
   { id: 'rover', title: 'Cinder slope', goal: 'Drive the crawler 180 m without losing its load. A / D to drive.', budget: 230, maxParts: 22, targetX: 180, payload: 8, kind: 'rover', score: 'distance' },
   { id: 'lift', title: 'Windlass duty', goal: 'Hold Space to reel in a cable anchored above the iron crate. Lift it 90 m.', budget: 180, maxParts: 20, targetX: 90, payload: 12, kind: 'lift', score: 'lift' },
   { id: 'launch', title: 'Orchard shot', goal: 'Hold Space to launch the test weight past the 180 m mark in flight.', budget: 210, maxParts: 20, targetX: 180, payload: 9, kind: 'launch', score: 'flight' },

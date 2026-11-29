@@ -1,16 +1,16 @@
-export function buildStarter(world, contract) {
+export function buildStarter(world, contract, { unbraced = false } = {}) {
   world.clear();
   const { nodeAt, connect, addPayload } = world;
   if (contract.kind === 'bridge') {
     const left = nodeAt(330, 496, { fixed: true, tag: 'anchor' });
     const right = nodeAt(910, 496, { fixed: true, tag: 'anchor' });
-    const middle = nodeAt(620, 496);
-    const brace = nodeAt(620, 390);
-    connect(left, middle, 'steel');
-    connect(middle, right, 'steel');
+    const middle = nodeAt(620, 496, { tag: 'deck' });
+    const brace = nodeAt(620, 390, { tag: 'brace' });
+    connect(left, middle, 'timber');
+    connect(middle, right, 'timber');
     connect(left, brace, 'steel');
     connect(brace, right, 'steel');
-    connect(brace, middle, 'steel');
+    if (!unbraced) connect(brace, middle, 'steel');
     addPayload(350, 484, contract.payload);
     return;
   }

@@ -2,11 +2,15 @@
 
 An original, offline-first engineering sandbox about building field rigs from reclaimed timber, rivet steel, cable, springs, wheels, and pulse jets. Build with the mouse, test under gravity, inspect stressed joints, and revise the frame to clear a sequence of workshop contracts.
 
-![Rivet & Ruin rover under test](./screenshots/01-cover.png)
+![Rivet & Ruin bridge fracturing during a load test](./screenshots/01-cover.png)
 
 ## Run
 
 Open [`game/index.html`](./game/index.html) in desktop Chrome. The game is static and makes no network requests. Open it directly from disk, with no local server or network access. After editing a module under `game/src/`, run `npm ci`, `npm run build`, and `npm test`. Commit the generated `game/fieldworks.min.js` alongside the source.
+
+## First field test
+
+Start at The Mill Gap and select **Test Load**. After the deck fractures, choose **Edit & Retry**, click the truss crown and the deck at the dotted guide to add a steel tie, and run the same cart again. **Load Blueprint** opens a completed rig for the selected contract.
 
 ## Controls
 

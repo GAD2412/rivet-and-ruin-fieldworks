@@ -59,6 +59,8 @@
       cursor: pointer;
     }
     button:hover, button:focus-visible, select:focus-visible { border-color: #e5b866; outline: none; }
+    #run-button { background: #e9bb70; color: #1e2420; font-weight: 800; }
+    #run-button:disabled { opacity: .5; }
     button.active { border-color: #e5b866; color: #e5b866; }
     #tools {
       top: 88px;
@@ -176,7 +178,7 @@
       <div class="head-actions">
         <select id="contract-select" aria-label="Engineering contract"></select>
         <button id="mode-button" class="active">BUILD</button>
-        <button id="run-button">▶ TEST</button>
+        <button id="run-button">▶ TEST LOAD</button>
         <button id="reset-button">↺ RESET</button>
       </div>
     </header>

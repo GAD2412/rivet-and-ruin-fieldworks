@@ -203,7 +203,11 @@ export function createWorld(contract) {
         joint.angle = Math.atan2(dy, dx);
         if (joint.load >= 1) {
           joint.broken = true;
-          addParticle((a.x + b.x) / 2, (a.y + b.y) / 2, '#f08052', 10, 125);
+          if (run && contract.kind === 'bridge' && !run.firstBreak) {
+            run.firstBreak = { a: joint.a, b: joint.b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+              load: joint.load, cartX: nodes.find((node) => node.payload).x, time: elapsed };
+          }
+          addParticle((a.x + b.x) / 2, (a.y + b.y) / 2, '#f0a059', 28, 155);
           continue;
         }
         const correction = (effectiveExtension / length) * joint.stiffness;
@@ -251,20 +255,22 @@ export function createWorld(contract) {
 
   function updateBridgeCart(cargo, dt) {
     if (run.deckLost) return;
-    const x = cargo.x + 74 * dt;
+    const x = Math.min(contract.targetX, cargo.x + 74 * dt);
     for (const joint of joints) {
       if (joint.broken || !['timber', 'steel'].includes(joint.material)) continue;
       const [a, b] = [nodes[joint.a], nodes[joint.b]];
-      if (x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x) || Math.abs(a.y - b.y) > 30) continue;
+      if (x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x) || Math.abs(a.y - b.y) > 120) continue;
       const t = (x - a.x) / (b.x - a.x);
       if (!Number.isFinite(t)) continue;
       const y = a.y + (b.y - a.y) * t - cargo.radius;
       if (Math.abs(y - cargo.y) > 24) continue;
       Object.assign(cargo, { x, px: x, y, py: y });
-      if (!a.fixed) a.py -= 1.8 * (1 - t);
-      if (!b.fixed) b.py -= 1.8 * t;
+      const load = cargo.mass * GRAVITY * gravityScale * dt * 1.16;
+      if (!a.fixed) a.py -= load * (1 - t) / a.mass;
+      if (!b.fixed) b.py -= load * t / b.mass;
       return;
     }
+    cargo.px = cargo.x - 74 * dt;
     run.deckLost = true;
     addParticle(cargo.x, cargo.y + cargo.radius, '#d7a364', 16, 88);
   }

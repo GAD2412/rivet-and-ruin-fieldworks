@@ -37,7 +37,7 @@ let controls = { drive: 0, boost: false };
 const held = new Set();
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene');
-const shot = ['cover', 'build', 'collapse', 'result'].includes(scene) ? scene : null;
+const shot = ['cover', 'build', 'flight', 'result'].includes(scene) ? scene : null;
 let shotFrameCount = 0;
 
 for (const part of MATERIALS) {
@@ -67,7 +67,7 @@ ui['contract-select'].addEventListener('change', () => {
   contract = contractByIndex(contractIndex);
   world = createWorld(contract);
   syncEnvironment();
-  buildStarter(world, contract);
+  buildStarter(world, contract, { unbraced: true });
   resetWorkshop();
   updateHud();
   toast(`Field order changed: ${contract.title}`);
@@ -108,7 +108,7 @@ function resetWorkshop() {
   clearSelection();
   ui['mode-button'].textContent = 'BUILD';
   ui['mode-button'].classList.add('active');
-  ui['run-button'].textContent = '▶ TEST';
+  ui['run-button'].textContent = '▶ TEST LOAD';
   renderer.setView({ mode, selectedNode: -1 });
 }
 
@@ -119,7 +119,13 @@ function clearSelection() {
 }
 
 function editRun() {
+  const fracture = world.runOrigin?.firstBreak;
   world.restoreBuild();
+  if (fracture) {
+    selectedMaterial = 'steel';
+    eraseMode = false;
+    updateToolSelection();
+  }
   mode = 'build';
   accumulator = 0;
   controls = { drive: 0, boost: false };
@@ -128,7 +134,8 @@ function editRun() {
   closeReport();
   ui['mode-button'].textContent = 'BUILD';
   ui['mode-button'].classList.add('active');
-  ui['run-button'].textContent = '▶ TEST';
+  ui['run-button'].textContent = '▶ TEST LOAD';
+  if (fracture) toast('Steel selected · connect crown to deck at the dotted guide.');
   updateHud();
 }
 
@@ -177,9 +184,11 @@ function finishSimulation(state) {
   ui['next-button'].hidden = state !== 'passed';
   const { evaluation } = transitionResult(contract, world);
   const passed = state === 'passed';
-  ui['result-title'].textContent = passed ? `Contract cleared · ${'★'.repeat(evaluation.stars)}${'☆'.repeat(3 - evaluation.stars)}` : 'Rig needs another pass';
+  const fracture = world.runOrigin?.firstBreak;
+  ui['result-title'].textContent = passed ? `Contract cleared · ${'★'.repeat(evaluation.stars)}${'☆'.repeat(3 - evaluation.stars)}` : fracture ? 'Deck fractured' : 'Rig needs another pass';
   ui['result-copy'].textContent = passed
     ? `${contract.title} passed. ${evaluation.stars} stars · ${evaluation.cost} / ${contract.budget} credits · peak joint load ${Math.round(evaluation.peakLoad * 100)}%. Edit the frame to improve the score.`
+    : fracture ? `Member ${fracture.a + 1}–${fracture.b + 1} reached ${Math.round(fracture.load * 100)}% load with the cart ${Math.round(fracture.cartX - world.runOrigin.x)} units into the span. Add a steel tie between the truss crown and the deck, then run the same load.`
     : `Progress: ${Math.round(evaluation.progress)} / ${evaluation.target}. ${world.brokenJoints.length} member(s) broke. ${criticalMember()} Edit the design and run again.`;
   ui.result.classList.add('show');
   audio[passed ? 'win' : 'impact']();
@@ -200,7 +209,8 @@ function updateHud() {
   ui['budget-value'].textContent = `${stats.cost} / ${contract.budget} cr`;
   ui['peak-value'].textContent = `${Math.round(stats.peakLoad * 100)}%`;
   ui['peak-value'].style.color = stressColorText(stats.peakLoad);
-  ui['score-value'].textContent = `${Math.round(evaluation.progress)} / ${evaluation.target}`;
+  const origin = contract.kind === 'bridge' ? world.runOrigin?.x ?? world.nodes.find((node) => node.payload)?.x ?? 0 : 0;
+  ui['score-value'].textContent = `${Math.max(0, Math.round(evaluation.progress - origin))} / ${evaluation.target - origin}`;
   const broken = world.brokenJoints.length;
   ui['stress-readout'].textContent = broken
     ? `${broken} joint(s) snapped · peak ${Math.round(stats.peakLoad * 100)}% load. Replace the red members with steel or add a triangle.`
@@ -339,7 +349,7 @@ ui['run-button'].addEventListener('click', () => {
 });
 ui['reset-button'].addEventListener('click', () => {
   if (mode === 'sim') stopSimulation();
-  buildStarter(world, contract);
+  buildStarter(world, contract, { unbraced: true });
   resetWorkshop();
   updateHud();
   toast('Blueprint restored to the workshop.');
@@ -375,7 +385,7 @@ ui['sandbox-button'].addEventListener('click', () => {
   ui['contract-select'].value = CONTRACTS[0].id;
   world = createWorld(contract);
   syncEnvironment();
-  buildStarter(world, contract);
+  buildStarter(world, contract, { unbraced: true });
   resetWorkshop();
   updateHud();
   toast('Free yard opened · unlimited materials and no contract timer.');
@@ -397,7 +407,7 @@ ui['next-button'].addEventListener('click', () => {
   ui['contract-select'].value = contract.id;
   world = createWorld(contract);
   syncEnvironment();
-  buildStarter(world, contract);
+  buildStarter(world, contract, { unbraced: true });
   resetWorkshop();
   updateHud();
 });
@@ -429,38 +439,45 @@ window.addEventListener('blur', () => held.clear());
 
 function pollControls() {
   controls = {
-    drive: shot === 'cover' ? 1 : (held.has('ArrowRight') || held.has('KeyD') ? 1 : 0) - (held.has('ArrowLeft') || held.has('KeyA') ? 1 : 0),
-    boost: shot === 'cover' || held.has('Space'),
+    drive: shot === 'flight' ? 1 : (held.has('ArrowRight') || held.has('KeyD') ? 1 : 0) - (held.has('ArrowLeft') || held.has('KeyA') ? 1 : 0),
+    boost: shot === 'flight' || held.has('Space'),
   };
 }
 
 function takeScreenshotScene() {
   if (!shot) return;
   if (shot === 'build') {
-    const first = world.nodes[0];
-    renderer.setView({ selectedNode: 0, aim: first, pointer: { x: 458, y: 418 } });
+    selectedMaterial = 'steel';
+    updateToolSelection();
+    const crown = world.nodes.findIndex((node) => node.tag === 'brace');
+    const deck = world.nodes.find((node) => node.tag === 'deck');
+    renderer.setView({ selectedNode: crown, aim: world.nodes[crown], pointer: deck });
     return;
   }
-  if (shot === 'cover') {
+  if (shot === 'flight') {
     contract = CONTRACTS.find((item) => item.id === 'hop');
     ui['contract-select'].value = contract.id;
     world = createWorld(contract);
     buildStarter(world, contract);
-  } else if (shot === 'collapse') {
-    for (const joint of [...world.joints]) world.removeJoint(joint);
-    world.connect(0, 2, 'timber');
-    world.connect(2, 1, 'timber');
+  } else if (shot === 'result') {
+    buildStarter(world, contract);
   }
   startSimulation();
-  controls = { drive: shot === 'cover' ? 1 : 0, boost: shot === 'cover' };
-  const steps = { cover: 87, collapse: 91, result: 1600 };
-  for (let i = 0; i < steps[shot] && world.stats.result === 'simulating'; i += 1) world.step(STEP, controls);
+  controls = { drive: shot === 'flight' ? 1 : 0, boost: shot === 'flight' };
+  let fractureTime = null;
+  for (let step = 0; step < (shot === 'flight' ? 87 : 1600) && world.stats.result === 'simulating'; step += 1) {
+    world.step(STEP, controls);
+    if (shot === 'cover' && world.runOrigin.firstBreak) {
+      fractureTime ??= world.stats.elapsed;
+      if (world.stats.elapsed - fractureTime > 0.14) break;
+    }
+  }
   if (shot === 'result') finishSimulation(world.stats.result);
   clearTimeout(toastTimer);
   ui.toast.classList.remove('show');
 }
 
-buildStarter(world, contract);
+buildStarter(world, contract, { unbraced: true });
 ui['contract-select'].value = contract.id;
 updateToolSelection();
 syncEnvironment();
@@ -483,7 +500,7 @@ function frame(time) {
       if (state === 'passed' || state === 'failed') finishSimulation(state);
     }
     if (controls.boost && Math.random() < 0.08) audio.boost();
-  } else if (!shot) world.step(delta, {});
+  }
   renderer.draw(world, { controls, mode });
   shotFrameCount += 1;
   if (shot && shotFrameCount > 4) window.__shotReady = true;
