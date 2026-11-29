@@ -364,7 +364,8 @@ export function createRenderer(canvas) {
     const min = Math.min(...xs);
     const max = Math.max(...xs);
     const sceneWidth = Math.max(240, width - 510);
-    const nextZoom = Math.min(mode === 'build' ? 1.15 : 2.1, sceneWidth / Math.max(300, max - min + 55), height / 475);
+    const zoomLimit = mode === 'build' ? 1.15 : world.contract.kind === 'shelter' ? 1.38 : 2.1;
+    const nextZoom = Math.min(zoomLimit, sceneWidth / Math.max(300, max - min + 55), height / 475);
     const center = (max + min) / 2;
     if (mode !== 'build' || !cameraX) {
       zoom = nextZoom;
@@ -410,6 +411,26 @@ export function createRenderer(canvas) {
           context.stroke();
         }
       }
+    }
+    if (world.contract.kind === 'shelter') {
+      context.fillStyle = '#4e493d';
+      context.fillRect(425 - cameraX, 470, 37, floor - 470);
+      context.fillRect(760 - cameraX, 470, 37, floor - 470);
+      context.fillStyle = '#d4a762';
+      context.fillRect(425 - cameraX, 467, 37, 4);
+      context.fillRect(760 - cameraX, 467, 37, 4);
+      context.strokeStyle = '#e2a56860';
+      context.setLineDash([3, 6]);
+      for (const offset of world.contract.rockOffsets ?? [0]) {
+        context.beginPath();
+        context.moveTo(610 + offset - cameraX, 248);
+        context.lineTo(610 + offset - cameraX, 339);
+        context.stroke();
+      }
+      context.setLineDash([]);
+      context.fillStyle = '#f4c389';
+      context.font = 'bold 12px ui-monospace, monospace';
+      context.fillText('ROCKFALL ZONE', 556 - cameraX, 235);
     }
     if (world.contract.kind === 'hop') {
       const cargo = world.nodes.find((node) => node.payload);
@@ -459,7 +480,7 @@ export function createRenderer(canvas) {
     context.setLineDash([]);
     context.fillStyle = '#f0c983';
     context.font = 'bold 11px ui-monospace, monospace';
-    context.fillText('STEEL TIE', a.x - cameraX + 11, (a.y + b.y) / 2);
+    context.fillText('DECK TIE', a.x - cameraX + 11, (a.y + b.y) / 2);
   }
 
   function draw(world, state = {}) {
@@ -473,12 +494,40 @@ export function createRenderer(canvas) {
     drawNodes(nodes, world.contract.kind === 'bridge');
     if (stressVisible) drawForces(world);
     for (const rock of world.rocks) {
-      context.fillStyle = '#a69071';
+      const x = rock.x - cameraX;
+      context.strokeStyle = '#ffb978a0';
+      context.lineWidth = 2;
       context.beginPath();
-      context.arc(rock.x - cameraX, rock.y, rock.radius, 0, Math.PI * 2);
+      context.moveTo(x - 5, rock.y - 36);
+      context.lineTo(x - 5, rock.y - 10);
+      context.moveTo(x + 7, rock.y - 26);
+      context.lineTo(x + 7, rock.y - 9);
+      context.stroke();
+      context.fillStyle = '#b49a76';
+      context.beginPath();
+      for (let side = 0; side < 7; side += 1) {
+        const angle = side * Math.PI * 2 / 7;
+        const size = rock.radius * (side % 2 ? .83 : 1);
+        context.lineTo(x + Math.cos(angle) * size, rock.y + Math.sin(angle) * size);
+      }
+      context.closePath();
       context.fill();
+      context.stroke();
     }
     drawEffects(world, state.controls ?? {});
+    const lastImpact = world.runOrigin?.lastImpact;
+    if (lastImpact && world.stats.elapsed - lastImpact.time < .45) {
+      const x = lastImpact.x - cameraX;
+      const y = lastImpact.y;
+      context.strokeStyle = '#ffc982';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(x, y, 22 + 32 * (world.stats.elapsed - lastImpact.time), 0, Math.PI * 2);
+      context.stroke();
+      context.fillStyle = '#ffe1af';
+      context.font = 'bold 12px ui-monospace, monospace';
+      context.fillText('STRIKE DEFLECTED', x + 22, y - 25);
+    }
     drawBridgeGuide(world, state.mode);
     if (aim && pointer && mode === 'build') {
       context.setLineDash([4, 4]);

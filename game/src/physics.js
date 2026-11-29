@@ -1,4 +1,4 @@
-import { contractProgress } from './contracts.js';
+import { contractProgress, shelterOffsets, strikeInterval } from './contracts.js';
 import { materialById } from './catalog.js';
 
 export const STEP = 1 / 120;
@@ -276,8 +276,9 @@ export function createWorld(contract) {
   }
 
   function updateRockfall(cargo, dt) {
-    if (elapsed >= 2 + run.rockCount * 2 && run.rockCount < 5) {
-      const offset = [0, -42, 40, -16, 24][run.rockCount++];
+    const offsets = shelterOffsets(contract);
+    if (run.rockCount < offsets.length && elapsed >= 2 + run.rockCount * strikeInterval(contract)) {
+      const offset = offsets[run.rockCount++];
       rocks.push({ x: run.x + offset, y: 160, speed: 0, radius: 15 });
     }
     for (let i = rocks.length - 1; i >= 0; i -= 1) {
@@ -292,13 +293,15 @@ export function createWorld(contract) {
         return Math.abs(rock.y - y) <= rock.radius;
       });
       if (roof) {
+        run.lastImpact = { x: rock.x, y: rock.y, time: elapsed };
         for (const node of [nodes[roof.a], nodes[roof.b]]) if (!node.fixed) node.py -= rock.speed * dt * 2;
       } else if (Math.hypot(rock.x - cargo.x, rock.y - cargo.y) < rock.radius + cargo.radius) {
         result = 'failed';
       } else if (rock.y < GROUND_Y) continue;
-      addParticle(rock.x, rock.y, '#d7a364', 12, 96);
+      addParticle(rock.x, rock.y, '#f2b575', 25, 148);
       rocks.splice(i, 1);
     }
+    run.activeRocks = rocks.length;
   }
 
   function evaluate(dt) {

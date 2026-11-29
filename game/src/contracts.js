@@ -1,3 +1,6 @@
+export const shelterOffsets = (contract) => contract.rockOffsets ?? [0, -42, 40, -16, 24];
+export const strikeInterval = (contract) => contract.strikeInterval ?? 2;
+
 export function contractProgress(contract, nodes, joints, run, elapsed) {
   const cargo = nodes.find((node) => node.payload);
   if (!cargo || !run) return { complete: false, progress: 0, target: contract.targetX };
@@ -16,8 +19,8 @@ export function contractProgress(contract, nodes, joints, run, elapsed) {
   if (contract.kind === 'launch') eligible = cargo.y < 520 && run.airborne;
   if (contract.kind === 'hop') eligible = run.clearedRidge && run.landed && attached;
   if (contract.kind === 'shelter') {
-    progress = elapsed;
-    target = 12;
+    progress = run.rockCount - (run.activeRocks ?? 0);
+    target = shelterOffsets(contract).length;
     eligible = attached;
   }
   return { progress, target, complete: contract.id !== 'yard' && Boolean(eligible) && progress >= target };

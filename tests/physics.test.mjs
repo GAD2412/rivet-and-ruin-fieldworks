@@ -161,3 +161,21 @@ test('Mill Gap fractures under the moving cart, then clears with one steel tie',
   assert.equal(world.runOrigin.firstBreak, undefined);
   assert.equal(world.nodes.find((node) => node.payload).x, contract.targetX);
 });
+
+test('cable saves credits at Mill Gap, while the heavier load requires more reserve', () => {
+  const build = (contract, material) => {
+    const world = createWorld(contract);
+    buildStarter(world, contract, { unbraced: true });
+    world.connect(3, 2, material);
+    return runContract(world);
+  };
+  const mill = CONTRACTS.find(({ id }) => id === 'span');
+  const steel = build(mill, 'steel');
+  const cable = build(mill, 'cable');
+  assert.equal(cable.state, 'passed');
+  assert.ok(cable.evaluation.cost < steel.evaluation.cost);
+  assert.ok(cable.evaluation.peakLoad > steel.evaluation.peakLoad);
+  const freight = CONTRACTS.find(({ id }) => id === 'heavy-span');
+  assert.equal(build(freight, 'cable').state, 'failed');
+  assert.equal(build(freight, 'steel').state, 'passed');
+});

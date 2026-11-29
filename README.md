@@ -10,7 +10,9 @@ Open [`game/index.html`](./game/index.html) in desktop Chrome. The game is stati
 
 ## First field test
 
-Start at The Mill Gap and select **Test Load**. After the deck fractures, choose **Edit & Retry**, click the truss crown and the deck at the dotted guide to add a steel tie, and run the same cart again. **Load Blueprint** opens a completed rig for the selected contract.
+Start at The Mill Gap and select **Test Load**. After the deck fractures, choose **Edit & Retry**, join the truss crown and deck at the dotted guide, and run the same cart again. A cable tie saves credits on the standard load. Steel leaves more reserve and carries the heavier delivery. **Load Blueprint** opens a completed rig for the selected contract.
+
+**Overweight Delivery** adds heavier freight. **Quarry Storm** tests the roof against seven fast, widely spaced strikes. At standard gravity and gust, the workshop records your cheapest successful build and lowest peak strain for each contract.
 
 ## Controls
 

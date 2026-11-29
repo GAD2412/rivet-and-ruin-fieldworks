@@ -3,6 +3,7 @@ import { evaluateContract, transitionResult } from './contracts.js';
 import { createAudio } from './audio.js';
 import { createWorld, GRID, GROUND_Y, ORIGIN, STEP } from './physics.js';
 import { buildStarter } from './presets.js';
+import { readRecords, recordDelivery } from './records.js';
 import { createRenderer } from './render.js';
 
 const canvas = document.querySelector('#world');
@@ -13,7 +14,7 @@ const ui = Object.fromEntries([
   'peak-value', 'score-value', 'stress-readout', 'toast', 'mode-button', 'run-button',
   'reset-button', 'undo-button', 'redo-button', 'erase-button', 'preset-button',
   'sandbox-button', 'sound-button', 'stress-button', 'result', 'result-title', 'result-copy',
-  'retry-button', 'next-button', 'continue-button', 'gravity-range', 'wind-range', 'time-range',
+  'retry-button', 'next-button', 'continue-button', 'record-value', 'gravity-range', 'wind-range', 'time-range',
   'gravity-value', 'wind-value', 'time-value',
 ].map((id) => [id, document.getElementById(id)]));
 
@@ -26,6 +27,8 @@ let connectingNode = -1;
 let eraseMode = false;
 let stressVisible = true;
 let mode = 'build';
+let standardConditions = true;
+const records = readRecords();
 let slow = false;
 let simulationScale = 1;
 let lastFrame = 0;
@@ -37,7 +40,7 @@ let controls = { drive: 0, boost: false };
 const held = new Set();
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene');
-const shot = ['cover', 'build', 'flight', 'result'].includes(scene) ? scene : null;
+const shot = ['cover', 'shelter', 'flight', 'result'].includes(scene) ? scene : null;
 let shotFrameCount = 0;
 
 for (const part of MATERIALS) {
@@ -135,7 +138,7 @@ function editRun() {
   ui['mode-button'].textContent = 'BUILD';
   ui['mode-button'].classList.add('active');
   ui['run-button'].textContent = '▶ TEST LOAD';
-  if (fracture) toast('Steel selected · connect crown to deck at the dotted guide.');
+  if (fracture) toast('Tie crown to deck. Steel keeps more reserve; cable costs less.');
   updateHud();
 }
 
@@ -159,6 +162,7 @@ function startSimulation() {
     return;
   }
   mode = 'sim';
+  standardConditions = Number(ui['gravity-range'].value) === 1 && Number(ui['wind-range'].value) === 1;
   accumulator = 0;
   clearSelection();
   world.start();
@@ -184,11 +188,12 @@ function finishSimulation(state) {
   ui['next-button'].hidden = state !== 'passed';
   const { evaluation } = transitionResult(contract, world);
   const passed = state === 'passed';
+  const newRecord = passed && !shot && standardConditions && recordDelivery(records, contract.id, evaluation);
   const fracture = world.runOrigin?.firstBreak;
   ui['result-title'].textContent = passed ? `Contract cleared · ${'★'.repeat(evaluation.stars)}${'☆'.repeat(3 - evaluation.stars)}` : fracture ? 'Deck fractured' : 'Rig needs another pass';
   ui['result-copy'].textContent = passed
-    ? `${contract.title} passed. ${evaluation.stars} stars · ${evaluation.cost} / ${contract.budget} credits · peak joint load ${Math.round(evaluation.peakLoad * 100)}%. Edit the frame to improve the score.`
-    : fracture ? `Member ${fracture.a + 1}–${fracture.b + 1} reached ${Math.round(fracture.load * 100)}% load with the cart ${Math.round(fracture.cartX - world.runOrigin.x)} units into the span. Add a steel tie between the truss crown and the deck, then run the same load.`
+    ? `${contract.title} passed. ${evaluation.stars} stars · ${evaluation.cost} / ${contract.budget} credits · peak joint load ${Math.round(evaluation.peakLoad * 100)}%.${newRecord ? ' New workshop record.' : ' Try a cheaper build or reduce peak strain.'}`
+    : fracture ? `Member ${fracture.a + 1}–${fracture.b + 1} reached ${Math.round(fracture.load * 100)}% load with the cart ${Math.round(fracture.cartX - world.runOrigin.x)} units into the span. Support the deck from the crown, then run the same load.`
     : `Progress: ${Math.round(evaluation.progress)} / ${evaluation.target}. ${world.brokenJoints.length} member(s) broke. ${criticalMember()} Edit the design and run again.`;
   ui.result.classList.add('show');
   audio[passed ? 'win' : 'impact']();
@@ -205,6 +210,8 @@ function updateHud() {
   const evaluation = evaluateContract(contract, world);
   ui['contract-title'].textContent = contract.title;
   ui['contract-copy'].textContent = contract.goal;
+  const record = records[contract.id];
+  ui['record-value'].textContent = record ? `${record.cost} cr · ${record.peak}% load` : '—';
   ui['parts-value'].textContent = `${world.joints.length} / ${contract.maxParts}`;
   ui['budget-value'].textContent = `${stats.cost} / ${contract.budget} cr`;
   ui['peak-value'].textContent = `${Math.round(stats.peakLoad * 100)}%`;
@@ -415,6 +422,7 @@ ui['continue-button'].addEventListener('click', () => ui['sandbox-button'].click
 
 function syncEnvironment() {
   const gravity = Number(ui['gravity-range'].value);
+  if (mode === 'sim' && (gravity !== 1 || Number(ui['wind-range'].value) !== 1)) standardConditions = false;
   const wind = Number(ui['wind-range'].value);
   simulationScale = Number(ui['time-range'].value);
   world.setEnvironment(gravity, wind);
@@ -446,16 +454,13 @@ function pollControls() {
 
 function takeScreenshotScene() {
   if (!shot) return;
-  if (shot === 'build') {
-    selectedMaterial = 'steel';
-    updateToolSelection();
-    const crown = world.nodes.findIndex((node) => node.tag === 'brace');
-    const deck = world.nodes.find((node) => node.tag === 'deck');
-    renderer.setView({ selectedNode: crown, aim: world.nodes[crown], pointer: deck });
-    return;
-  }
   if (shot === 'flight') {
     contract = CONTRACTS.find((item) => item.id === 'hop');
+    ui['contract-select'].value = contract.id;
+    world = createWorld(contract);
+    buildStarter(world, contract);
+  } else if (shot === 'shelter') {
+    contract = CONTRACTS.find((item) => item.id === 'storm-shelter');
     ui['contract-select'].value = contract.id;
     world = createWorld(contract);
     buildStarter(world, contract);
@@ -467,6 +472,7 @@ function takeScreenshotScene() {
   let fractureTime = null;
   for (let step = 0; step < (shot === 'flight' ? 87 : 1600) && world.stats.result === 'simulating'; step += 1) {
     world.step(STEP, controls);
+    if (shot === 'shelter' && world.stats.elapsed > 4.47) break;
     if (shot === 'cover' && world.runOrigin.firstBreak) {
       fractureTime ??= world.stats.elapsed;
       if (world.stats.elapsed - fractureTime > 0.14) break;
