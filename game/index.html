@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101619">
+  <title>Rivet &amp; Ruin — Fieldworks</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: #101619;
+      color: #e8e4d8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #101619; }
+    #world {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    #hud { position: fixed; inset: 0; pointer-events: none; }
+    .panel {
+      position: absolute;
+      border: 1px solid rgba(220, 207, 172, .25);
+      background: rgba(18, 26, 28, .94);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, .28);
+      pointer-events: auto;
+    }
+    #masthead {
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+    }
+    .brand { display: flex; align-items: baseline; gap: 12px; }
+    .brand strong { color: #e5b866; font-size: 15px; letter-spacing: .12em; }
+    .brand span, .eyebrow { color: #87918a; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .head-actions { display: flex; gap: 8px; align-items: center; }
+    button, select {
+      border: 1px solid rgba(220, 207, 172, .25);
+      border-radius: 2px;
+      background: #202b2c;
+      color: #e8e4d8;
+      min-height: 32px;
+      padding: 6px 10px;
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    button:hover, button:focus-visible, select:focus-visible { border-color: #e5b866; outline: none; }
+    button.active { border-color: #e5b866; color: #e5b866; }
+    #tools {
+      top: 88px;
+      left: 18px;
+      width: 178px;
+      padding: 12px;
+    }
+    #parts { display: grid; gap: 6px; margin-top: 9px; }
+    .part {
+      min-height: 42px;
+      text-align: left;
+      display: grid;
+      grid-template-columns: 23px 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+    }
+    .swatch { width: 20px; height: 8px; border: 1px solid rgba(255,255,255,.25); }
+    .part small { display: block; color: #88938d; font-size: 9px; margin-top: 3px; }
+    .divider { height: 1px; background: rgba(220, 207, 172, .16); margin: 11px 0; }
+    .tool-row { display: flex; gap: 6px; }
+    .tool-row button { flex: 1; }
+    #brief {
+      top: 88px;
+      right: 18px;
+      width: 260px;
+      padding: 14px;
+    }
+    #contract-title { color: #e5b866; font-size: 14px; margin: 7px 0; }
+    #contract-copy { color: #aab1a9; font-size: 10px; line-height: 1.55; min-height: 48px; }
+    .metric { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 10px; }
+    .metric span:first-child { color: #87918a; }
+    #stress-readout { margin-top: 10px; color: #94c69a; font-size: 10px; line-height: 1.45; }
+    .range-row { display: grid; grid-template-columns: 58px 1fr 32px; align-items: center; gap: 7px; margin-top: 8px; color: #87918a; font-size: 9px; }
+    .range-row input { width: 100%; accent-color: #e5b866; }
+    .range-row output { color: #e8e4d8; text-align: right; }
+    #tools-bottom {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 16px;
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+    }
+    #bottom-hints { color: #9aa39c; font-size: 10px; line-height: 1.5; }
+    #toast {
+      position: absolute;
+      left: 50%;
+      top: 86px;
+      transform: translateX(-50%);
+      max-width: min(460px, calc(100vw - 420px));
+      padding: 10px 14px;
+      border: 1px solid rgba(229, 184, 102, .55);
+      background: rgba(20, 28, 27, .96);
+      color: #f0d195;
+      font-size: 11px;
+      text-align: center;
+      opacity: 0;
+      transition: opacity .16s ease;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+    #result {
+      display: none;
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 11, 12, .5);
+      pointer-events: auto;
+    }
+    #result.show { display: flex; }
+    #result-card { width: min(390px, calc(100vw - 36px)); padding: 22px; }
+    #result-card h2 { margin: 7px 0 10px; color: #e5b866; font-size: 22px; }
+    #result-card p { color: #aab1a9; font-size: 11px; line-height: 1.6; }
+    #result-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
+    @media (max-width: 760px) {
+      #masthead { left: 8px; right: 8px; top: 8px; }
+      .brand span { display: none; }
+      #tools { left: 8px; top: 76px; width: 150px; padding: 8px; }
+      #brief { right: 8px; top: 76px; width: 190px; padding: 9px; }
+      #tools-bottom { left: 8px; right: 8px; bottom: 8px; }
+      .part { min-height: 36px; }
+      #contract-copy { min-height: 36px; }
+      #toast { top: 80px; max-width: calc(100vw - 20px); }
+      #tools .part { min-height: 26px; padding: 3px 6px; }
+      #tools .part small { margin-top: 1px; font-size: 8px; }
+      #tools .tool-row { margin-top: 4px !important; }
+      #tools .divider { margin: 2px 0; }
+      #parts { gap: 1px; }
+      #tools .part { min-height: 24px; }
+    }
+    @media (max-height: 620px) {
+      #tools { top: 74px; }
+      #brief { top: 74px; }
+      #tools-bottom { bottom: 8px; min-height: 42px; }
+      #parts { gap: 1px; margin-top: 4px; }
+      .part { min-height: 31px; }
+      .divider { margin: 6px 0; }
+      #tools .part { min-height: 24px; padding: 3px 6px; }
+      #tools .part small { margin-top: 1px; font-size: 8px; }
+      #tools .tool-row { margin-top: 4px !important; }
+      #tools .divider { margin: 2px 0; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world" aria-label="Rivet & Ruin physics workshop"></canvas>
+  <main id="hud">
+    <header id="masthead" class="panel">
+      <div class="brand"><strong>RIVET &amp; RUIN</strong><span>FIELDWORKS / ENGINEERING DESK 04</span></div>
+      <div class="head-actions">
+        <select id="contract-select" aria-label="Engineering contract"></select>
+        <button id="mode-button" class="active">BUILD</button>
+        <button id="run-button">▶ TEST</button>
+        <button id="reset-button">↺ RESET</button>
+      </div>
+    </header>
+    <aside id="tools" class="panel">
+      <div class="eyebrow">01 / material rack</div>
+      <div id="parts"></div>
+      <div class="divider"></div>
+      <div class="eyebrow">02 / workshop</div>
+      <div class="tool-row" style="margin-top:8px">
+        <button id="undo-button" title="Undo">↶</button>
+        <button id="redo-button" title="Redo">↷</button>
+        <button id="erase-button" title="Erase">⌫</button>
+      </div>
+      <div class="tool-row" style="margin-top:6px">
+        <button id="preset-button">LOAD ROVER</button>
+      </div>
+      <div class="tool-row" style="margin-top:6px">
+        <button id="sandbox-button">FREE YARD</button>
+      </div>
+    </aside>
+    <aside id="brief" class="panel">
+      <div class="eyebrow">Field order / active contract</div>
+      <div id="contract-title"></div>
+      <div id="contract-copy"></div>
+      <div class="metric"><span>PARTS USED</span><strong id="parts-value">0 / 0</strong></div>
+      <div class="metric"><span>BUILD COST</span><strong id="budget-value">0 / 0</strong></div>
+      <div class="metric"><span>PEAK JOINT LOAD</span><strong id="peak-value">0%</strong></div>
+      <div class="metric"><span>TRAVEL / SCORE</span><strong id="score-value">0 m</strong></div>
+      <div id="stress-readout">All joints sound. Select a material, then click two grid nodes to span a beam.</div>
+      <label class="range-row">GRAVITY<input id="gravity-range" type="range" min="0.35" max="1.8" step="0.05" value="1"><output id="gravity-value">1.00×</output></label>
+      <label class="range-row">GUST<input id="wind-range" type="range" min="0" max="3" step="0.1" value="1"><output id="wind-value">1.0×</output></label>
+      <label class="range-row">TIME<input id="time-range" type="range" min="0.25" max="2" step="0.25" value="1"><output id="time-value">1.00×</output></label>
+    </aside>
+    <footer id="tools-bottom" class="panel">
+      <div id="bottom-hints">CLICK NODES TO JOIN · DRAG TO PLACE · A / D DRIVE · SPACE BOOST · T SLOW TIME</div>
+      <div class="head-actions">
+        <button id="sound-button">SOUND ON</button>
+        <button id="stress-button" class="active">STRESS ON</button>
+      </div>
+    </footer>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <section id="result">
+      <div id="result-card" class="panel">
+        <div class="eyebrow">Workshop report / certified run</div>
+        <h2 id="result-title">Contract cleared</h2>
+        <p id="result-copy"></p>
+        <div id="result-actions">
+          <button id="retry-button">EDIT &amp; RETRY</button>
+          <button id="next-button">NEXT CONTRACT</button>
+          <button id="continue-button">BACK TO YARD</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Rivet & Ruin: Fieldworks
+
+An original, offline-first engineering sandbox about building field rigs from reclaimed timber, rivet steel, cable, springs, wheels, and pulse jets. Build with the mouse, test under gravity, inspect stressed joints, and revise the frame to clear a sequence of workshop contracts.
+
+![Rivet & Ruin rover under test](./screenshots/01-cover.png)
+
+## Run
+
+Open [`game/index.html`](./game/index.html) in desktop Chrome. The game is static and makes no network requests. Run `npm test` for deterministic physics and contract checks.
+
+## Controls
+
+- Select a material, click a node, then click another node to connect a member. Click empty grid to place a node.
+- `A` / `D` or arrow keys drive a powered rig; hold `Space` for a pulse. `T` toggles quarter-speed simulation.
+- Use Build / Test, undo / redo, erase, starter rover, and Free Yard controls in the workshop.
+
+## Competition
+
+Built for make.fun's **Make the best physics sandbox game** competition.
+
+[![make.fun · best-physics-sandbox-game-20261129-0300](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/GAD2412/rivet-and-ruin-fieldworks/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/GAD2412/rivet-and-ruin-fieldworks/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
