@@ -12,6 +12,8 @@ Open [`game/index.html`](./game/index.html) in desktop Chrome. The game is stati
 
 Start at The Mill Gap and select **Test Load**. After the deck fractures, choose **Edit & Retry**, join the truss crown and deck at the dotted guide, and run the same cart again. A cable tie saves credits on the standard load. Steel leaves more reserve and carries the heavier delivery. **Load Blueprint** opens a completed rig for the selected contract.
 
+**Dry Dock Salvage** starts with a pump below the dock and an empty boom. Connect the pump and the boom head with braided cable in either order. Hold Space to hoist, use S to pay out if you overshoot, and release both controls to settle in the marked berth for one second.
+
 **Overweight Delivery** adds heavier freight. **Quarry Storm** tests the roof against seven fast, widely spaced strikes. At standard gravity and gust, the workshop records your cheapest successful build and lowest peak strain for each contract.
 
 ## Controls

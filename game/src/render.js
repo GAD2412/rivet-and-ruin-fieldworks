@@ -227,13 +227,28 @@ export function createRenderer(canvas) {
     context.restore();
   }
 
-  function drawNodes(nodes, bridge, wheelEnds) {
+  function drawNodes(nodes, kind, wheelEnds) {
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i];
       const x = node.x - cameraX;
       if (x * zoom + offsetX < -32 || x * zoom + offsetX > width + 32) continue;
-      if (node.payload && bridge) {
+      if (node.payload && kind === 'bridge') {
         drawCart(x, node.y);
+      } else if (node.payload && kind === 'salvage') {
+        context.save();
+        context.translate(x, node.y);
+        context.fillStyle = '#cc8755';
+        context.strokeStyle = '#ffe0a0';
+        context.lineWidth = 2;
+        context.fillRect(-18, -11, 36, 22);
+        context.strokeRect(-18, -11, 36, 22);
+        context.fillStyle = '#3a4544';
+        context.beginPath();
+        context.arc(1, 0, 8, 0, Math.PI * 2);
+        context.fill();
+        context.stroke();
+        context.fillRect(-22, 10, 44, 4);
+        context.restore();
       } else if (node.payload) {
         context.save();
         context.translate(x, node.y);
@@ -412,6 +427,25 @@ export function createRenderer(canvas) {
         }
       }
     }
+    if (world.contract.kind === 'salvage') {
+      const berth = world.contract.berth;
+      const x = berth.x - cameraX;
+      context.fillStyle = '#38757365';
+      context.fillRect(385 - cameraX, 490, 370, floor - 490);
+      context.fillStyle = '#76ac9b';
+      for (let i = 0; i < 14; i++) context.fillRect(390 + i * 26 - cameraX, 491 + (i % 3) * 3, 17, 2);
+      context.fillStyle = '#7bcba024';
+      context.strokeStyle = '#98d4a9';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(x, berth.y, berth.radius, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+      context.font = 'bold 13px ui-monospace, monospace';
+      context.fillStyle = '#d9e9c9';
+      context.fillText('PUMP BERTH', x + 43, berth.y - 5);
+      context.fillText(Math.min(1, world.runOrigin?.steady ?? 0).toFixed(1) + ' / 1.0 s', x + 43, berth.y + 13);
+    }
     if (world.contract.kind === 'shelter') {
       context.fillStyle = '#4e493d';
       context.fillRect(425 - cameraX, 470, 37, floor - 470);
@@ -492,7 +526,7 @@ export function createRenderer(canvas) {
     const nodes = world.nodes;
     for (const joint of world.joints) drawJoint(joint, nodes, joint === state.selectedJoint);
     const wheelEnds = new Set(world.joints.filter((joint) => joint.wheel && !joint.broken).map((joint) => joint.b));
-    drawNodes(nodes, world.contract.kind === 'bridge', wheelEnds);
+    drawNodes(nodes, world.contract.kind, wheelEnds);
     if (stressVisible) drawForces(world);
     for (const rock of world.rocks) {
       const x = rock.x - cameraX;

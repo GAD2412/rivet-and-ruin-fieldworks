@@ -40,7 +40,7 @@ let controls = { drive: 0, boost: false };
 const held = new Set();
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene');
-const shot = ['cover', 'shelter', 'flight', 'result'].includes(scene) ? scene : null;
+const shot = ['cover', 'shelter', 'flight', 'result', 'salvage'].includes(scene) ? scene : null;
 let shotFrameCount = 0;
 
 for (const part of MATERIALS) {
@@ -200,6 +200,7 @@ function finishSimulation(state) {
     ? `${contract.title} passed. ${evaluation.stars} stars · ${evaluation.cost} / ${contract.budget} credits · peak joint load ${Math.round(evaluation.peakLoad * 100)}%.${newRecord ? ' New workshop record.' : ' Try a cheaper build or reduce peak strain.'}`
     : fracture ? `Member ${fracture.a + 1}–${fracture.b + 1} reached ${Math.round(fracture.load * 100)}% load with the cart ${Math.round(fracture.cartX - world.runOrigin.x)} units into the span. Support the deck from the crown, then run the same load.`
     : `Progress: ${Math.round(evaluation.progress)} / ${evaluation.target}. ${world.brokenJoints.length} member(s) broke. ${criticalMember()} Edit the design and run again.`;
+  ui.result.classList.toggle('dock-report', contract.kind === 'salvage');
   ui.result.classList.add('show');
   audio[passed ? 'win' : 'impact']();
   updateHud();
@@ -456,6 +457,7 @@ function pollControls() {
   controls = {
     drive: shot === 'flight' ? 1 : (held.has('ArrowRight') || held.has('KeyD') ? 1 : 0) - (held.has('ArrowLeft') || held.has('KeyA') ? 1 : 0),
     boost: shot === 'flight' || held.has('Space'),
+    lower: held.has('KeyS'),
   };
 }
 
@@ -466,8 +468,8 @@ function takeScreenshotScene() {
     ui['contract-select'].value = contract.id;
     world = createWorld(contract);
     buildStarter(world, contract);
-  } else if (shot === 'shelter') {
-    contract = CONTRACTS.find((item) => item.id === 'storm-shelter');
+  } else if (shot === 'shelter' || shot === 'salvage') {
+    contract = CONTRACTS.find((item) => item.id === (shot === 'salvage' ? 'salvage' : 'storm-shelter'));
     ui['contract-select'].value = contract.id;
     world = createWorld(contract);
     buildStarter(world, contract);
@@ -478,6 +480,7 @@ function takeScreenshotScene() {
   controls = { drive: shot === 'flight' ? 1 : 0, boost: shot === 'flight' };
   let fractureTime = null;
   for (let step = 0; step < (shot === 'flight' ? 87 : 1600) && world.stats.result === 'simulating'; step += 1) {
+    if (shot === 'salvage') controls.boost = world.joints.at(-1).rest > 100;
     world.step(STEP, controls);
     if (shot === 'shelter' && world.stats.elapsed > 4.47) break;
     if (shot === 'cover' && world.runOrigin.firstBreak) {
@@ -485,7 +488,7 @@ function takeScreenshotScene() {
       if (world.stats.elapsed - fractureTime > 0.14) break;
     }
   }
-  if (shot === 'result') finishSimulation(world.stats.result);
+  if (shot === 'result' || shot === 'salvage') finishSimulation(world.stats.result);
   clearTimeout(toastTimer);
   ui.toast.classList.remove('show');
 }

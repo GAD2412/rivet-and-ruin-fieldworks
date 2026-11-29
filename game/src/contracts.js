@@ -16,6 +16,10 @@ export function contractProgress(contract, nodes, joints, run, elapsed) {
     progress = lift;
     eligible = attached && elapsed >= 2;
   }
+  if (contract.kind === 'salvage') {
+    progress = run.steady ?? 0;
+    eligible = attached;
+  }
   if (contract.kind === 'launch') eligible = cargo.y < 520 && run.airborne;
   if (contract.kind === 'hop') eligible = run.clearedRidge && run.landed && attached;
   if (contract.kind === 'shelter') {

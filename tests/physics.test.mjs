@@ -103,7 +103,10 @@ for (const contract of CONTRACTS) {
   test(`${contract.id}: blueprint clears and earns three stars`, () => {
     const world = createWorld(contract);
     buildStarter(world, contract);
-    const result = runContract(world, (step) => ({ drive: 1, boost: contract.kind !== 'rover' || step === 25 }));
+    const result = runContract(world, (step) => ({
+      drive: 1,
+      boost: contract.kind === 'salvage' ? world.joints.at(-1).rest > 100 : contract.kind !== 'rover' || step === 25,
+    }));
     assert.equal(result.state, 'passed');
     assert.equal(result.evaluation.stars, 3);
   });

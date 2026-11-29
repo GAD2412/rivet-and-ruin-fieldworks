@@ -16,6 +16,7 @@ export const CONTRACTS = [
   { id: 'hop', title: 'Ridge survey', goal: 'Drive and pulse over the ridge marker, then land with cargo past 100 m.', budget: 230, maxParts: 18, targetX: 100, payload: 6, kind: 'hop', score: 'distance' },
   { id: 'crane', title: 'Dockside crane', goal: 'Hold Space to hoist the heavy cargo 120 m with an anchored cable.', budget: 240, maxParts: 24, targetX: 120, payload: 18, kind: 'lift', score: 'lift' },
   { id: 'heavy-span', title: 'Overweight delivery', goal: 'Deliver a 22-unit freight load. Choose lighter rigging or trade credits for structural reserve.', budget: 115, maxParts: 9, targetX: 910, payload: 22, kind: 'bridge', score: 'span' },
+  { id: 'salvage', title: 'Dry dock salvage', goal: 'Rig the sunken pump to the dock head. Hold Space to reel, S to lower. Release both and steady the pump in the green berth for one second.', budget: 100, maxParts: 4, targetX: 1, payload: 15, kind: 'salvage', score: 'hold', berth: { x: 660, y: 378, radius: 32 } },
   { id: 'storm-shelter', title: 'Quarry storm', goal: 'Protect the cargo through seven fast strikes across a wider roof.', budget: 125, maxParts: 10, targetX: 700, payload: 12, kind: 'shelter', score: 'survival', rockOffsets: [0, -75, 74, -24, 28, -54, 55], strikeInterval: 1.4 },
 ];
 

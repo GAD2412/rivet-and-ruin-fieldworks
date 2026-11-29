@@ -174,8 +174,9 @@ export function createWorld(contract) {
         forces[joint.a].x -= Math.cos(joint.angle) * 3200;
         forces[joint.a].y -= Math.sin(joint.angle) * 3200;
       }
-      if (contract.kind === 'lift' && joint.material === 'cable' && nodes[joint.a].fixed && controls.boost) {
-        joint.rest = Math.max(24, joint.rest - 36 * dt);
+      if ((contract.kind === 'lift' || contract.kind === 'salvage') && joint.material === 'cable' && (nodes[joint.a].fixed || nodes[joint.b].fixed)) {
+        if (controls.boost) joint.rest = Math.max(24, joint.rest - 36 * dt);
+        else if (contract.kind === 'salvage' && controls.lower) joint.rest = Math.min(480, joint.rest + 36 * dt);
       }
     }
     for (const [index, node] of nodes.entries()) {
@@ -304,7 +305,7 @@ export function createWorld(contract) {
     run.activeRocks = rocks.length;
   }
 
-  function evaluate(dt) {
+  function evaluate(dt, controls) {
     if (result !== 'simulating') return;
     const cargo = nodes.find((node) => node.payload);
     if (cargo && run) {
@@ -314,6 +315,11 @@ export function createWorld(contract) {
       if (contract.kind === 'hop') {
         if (cargo.x >= run.x + RIDGE_OFFSET && cargo.y <= 500) run.clearedRidge = true;
         if (run.clearedRidge && cargo.y > 500 && joints.some((joint) => joint.wheel && !joint.broken && nodes[joint.b].ground)) run.landed = true;
+      }
+      if (contract.kind === 'salvage') {
+        const { x, y, radius } = contract.berth;
+        const inside = Math.hypot(cargo.x - x, cargo.y - y) <= radius;
+        run.steady = inside && !controls.boost && !controls.lower ? (run.steady ?? 0) + dt : 0;
       }
       distance = Math.max(distance, cargo.x - run.x);
     }
@@ -333,7 +339,7 @@ export function createWorld(contract) {
     wind = controls.wind ?? Math.sin(elapsed * 0.72) * 22 * windScale;
     positionStep(dt, controls);
     updateParticles(dt);
-    evaluate(dt);
+    evaluate(dt, controls);
     return result;
   }
 

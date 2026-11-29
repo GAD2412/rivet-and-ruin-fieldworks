@@ -14,6 +14,14 @@ export function buildStarter(world, contract, { unbraced = false } = {}) {
     addPayload(350, 484, contract.payload);
     return;
   }
+  if (contract.kind === 'salvage') {
+    const heel = nodeAt(770, 550, { fixed: true, tag: 'anchor' });
+    const head = nodeAt(contract.berth.x, 278, { fixed: true, tag: 'anchor' });
+    connect(heel, head, 'steel');
+    const cargo = addPayload(488, 510, contract.payload);
+    if (!unbraced) connect(head, cargo, 'cable');
+    return;
+  }
   if (contract.kind === 'lift') {
     const left = nodeAt(448, 550, { fixed: true, tag: 'anchor' });
     const right = nodeAt(730, 550, { fixed: true, tag: 'anchor' });
