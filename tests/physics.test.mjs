@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, GROUND_Y } from '../game/src/physics.js';
+import { buildStarter } from '../game/src/presets.js';
+import { createWorld, GROUND_Y, STEP } from '../game/src/physics.js';
 import { CONTRACTS } from '../game/src/catalog.js';
 import { evaluateContract, transitionResult } from '../game/src/contracts.js';
 
@@ -90,12 +91,49 @@ test('contract result changes from simulating to failed when cargo hits ground',
   assert.equal(transitionResult(contract, world).state, 'failed');
 });
 
-test('matching conditions award contract pass and up to three efficiency stars', () => {
-  const world = fixture(CONTRACTS[0]);
+function runContract(world, controls = {}) {
   world.start();
-  for (let step = 0; step < 1200 && world.stats.result === 'simulating'; step += 1) world.step(1 / 120);
-  const state = transitionResult(CONTRACTS[0], world);
-  assert.equal(state.state, 'passed');
-  assert.equal(state.evaluation.complete, true);
-  assert.ok(state.evaluation.stars >= 1 && state.evaluation.stars <= 3);
+  for (let step = 0; step < 2900 && world.stats.result === 'simulating'; step += 1) {
+    world.step(STEP, typeof controls === 'function' ? controls(step) : controls);
+  }
+  return transitionResult(world.contract, world);
+}
+
+for (const contract of CONTRACTS) {
+  test(`${contract.id}: blueprint clears and earns three stars`, () => {
+    const world = createWorld(contract);
+    buildStarter(world, contract);
+    const result = runContract(world, (step) => ({ drive: 1, boost: contract.kind !== 'rover' || step === 25 }));
+    assert.equal(result.state, 'passed');
+    assert.equal(result.evaluation.stars, 3);
+  });
+  test(`${contract.id}: an invalid run cannot clear the contract`, () => {
+    const world = createWorld(contract);
+    buildStarter(world, contract);
+    if (contract.kind === 'bridge') {
+      for (const joint of [...world.joints]) world.removeJoint(joint);
+      world.connect(0, 2, 'timber');
+      world.connect(2, 1, 'timber');
+    } else if (contract.kind === 'shelter') {
+      world.removeJoint(world.joints[0]);
+      world.removeJoint(world.joints[0]);
+      world.removeJoint(world.joints[0]);
+    }
+    const result = runContract(world);
+    assert.equal(result.state, 'failed');
+    assert.equal(result.evaluation.stars, 0);
+  });
+}
+
+test('edit and retry restores the complete pre-test blueprint after a snap', () => {
+  const world = createWorld(CONTRACTS[0]);
+  const anchor = world.nodeAt(360, 500, { fixed: true });
+  const cargo = world.nodeAt(480, 480, { mass: 900 });
+  world.connect(anchor, cargo, 'timber', { rest: 10 });
+  const blueprint = world.snap();
+  world.start();
+  world.step(STEP);
+  assert.equal(world.brokenJoints.length, 1);
+  world.restoreBuild();
+  assert.deepEqual(world.snap(), blueprint);
 });

@@ -36,7 +36,8 @@ let redoStack = [];
 let controls = { drive: 0, boost: false };
 const held = new Set();
 const params = new URLSearchParams(location.search);
-const shot = params.get('scene');
+const scene = params.get('scene');
+const shot = ['cover', 'build', 'collapse', 'result'].includes(scene) ? scene : null;
 let shotFrameCount = 0;
 
 for (const part of MATERIALS) {
@@ -104,15 +105,40 @@ function resetWorkshop() {
   snapshotStack = [];
   redoStack = [];
   closeReport();
+  clearSelection();
   ui['mode-button'].textContent = 'BUILD';
   ui['mode-button'].classList.add('active');
   ui['run-button'].textContent = '▶ TEST';
   renderer.setView({ mode, selectedNode: -1 });
 }
 
+function clearSelection() {
+  selectedNode = -1;
+  connectingNode = -1;
+  renderer.setView({ selectedNode, aim: null });
+}
+
+function editRun() {
+  world.restoreBuild();
+  mode = 'build';
+  accumulator = 0;
+  controls = { drive: 0, boost: false };
+  clearSelection();
+  renderer.setView({ mode });
+  closeReport();
+  ui['mode-button'].textContent = 'BUILD';
+  ui['mode-button'].classList.add('active');
+  ui['run-button'].textContent = '▶ TEST';
+  updateHud();
+}
+
 function loadBlueprint() {
+  if (mode !== 'build') editRun();
   saveUndo();
   buildStarter(world, contract);
+  syncEnvironment();
+  clearSelection();
+  renderer.setView({ mode });
   closeReport();
   mode = 'build';
   updateHud();
@@ -126,39 +152,43 @@ function startSimulation() {
     return;
   }
   mode = 'sim';
+  accumulator = 0;
+  clearSelection();
   world.start();
   closeReport();
   ui['mode-button'].textContent = 'SIMULATE';
   ui['mode-button'].classList.remove('active');
-  ui['run-button'].textContent = 'Ⅱ PAUSE';
+  ui['run-button'].textContent = '■ STOP';
   audio.impact();
   toast('Test rig is live · A / D drive · Space pulse');
 }
 
 function stopSimulation() {
-  world.restoreBuild();
-  mode = 'build';
-  ui['mode-button'].textContent = 'BUILD';
-  ui['mode-button'].classList.add('active');
-  ui['run-button'].textContent = '▶ TEST';
-  controls = { drive: 0, boost: false };
-  toast('Simulation paused · reinforce, then run again.');
+  if (mode === 'sim') finishSimulation('stopped');
 }
 
 function finishSimulation(state) {
-  if (state !== 'passed' && state !== 'failed') return;
   clearTimeout(toastTimer);
   ui.toast.classList.remove('show');
   mode = 'report';
+  controls = { drive: 0, boost: false };
+  ui['run-button'].textContent = 'EDIT & RETRY';
+  ui['mode-button'].textContent = 'REPORT';
+  ui['next-button'].hidden = state !== 'passed';
   const { evaluation } = transitionResult(contract, world);
   const passed = state === 'passed';
   ui['result-title'].textContent = passed ? `Contract cleared · ${'★'.repeat(evaluation.stars)}${'☆'.repeat(3 - evaluation.stars)}` : 'Rig needs another pass';
   ui['result-copy'].textContent = passed
     ? `${contract.title} passed. ${evaluation.stars} stars · ${evaluation.cost} / ${contract.budget} credits · peak joint load ${Math.round(evaluation.peakLoad * 100)}%. Edit the frame to improve the score.`
-    : `${world.brokenJoints.length} joint(s) failed under load. Peak joint load ${Math.round(evaluation.peakLoad * 100)}%. Return to the workshop, reinforce the red members and test again.`;
+    : `Progress: ${Math.round(evaluation.progress)} / ${evaluation.target}. ${world.brokenJoints.length} member(s) broke. ${criticalMember()} Edit the design and run again.`;
   ui.result.classList.add('show');
   audio[passed ? 'win' : 'impact']();
   updateHud();
+}
+
+function criticalMember() {
+  const joint = world.joints.reduce((current, member) => !current || member.load > current.load ? member : current, null);
+  return joint ? `Highest load: ${joint.material} ${joint.a + 1}–${joint.b + 1} (${Math.round(joint.load * 100)}%).` : '';
 }
 
 function updateHud() {
@@ -170,15 +200,20 @@ function updateHud() {
   ui['budget-value'].textContent = `${stats.cost} / ${contract.budget} cr`;
   ui['peak-value'].textContent = `${Math.round(stats.peakLoad * 100)}%`;
   ui['peak-value'].style.color = stressColorText(stats.peakLoad);
-  ui['score-value'].textContent = `${Math.round(stats.distance)} m · ${stats.score}`;
+  ui['score-value'].textContent = `${Math.round(evaluation.progress)} / ${evaluation.target}`;
   const broken = world.brokenJoints.length;
   ui['stress-readout'].textContent = broken
     ? `${broken} joint(s) snapped · peak ${Math.round(stats.peakLoad * 100)}% load. Replace the red members with steel or add a triangle.`
-    : stats.peakLoad > 0.55
+    : world.runOrigin?.deckLost
+      ? 'Deck lost under the test cart. Reinforce the span before trying again.'
+      : stats.peakLoad > 0.55
       ? `Strain rising · ${Math.round(stats.peakLoad * 100)}% of rated load. Reinforce before the next test.`
-      : 'Joints within rated load. Select a material, then click two grid nodes to span a beam.';
+      : mode === 'sim' ? 'Load within limits. Watch the cargo and the target.'
+        : 'Select a material, then click two points to place a member.';
   ui['stress-readout'].style.color = stressColorText(stats.peakLoad);
-  ui['run-button'].disabled = world.joints.length > contract.maxParts || (!evaluation.inBudget && mode === 'build');
+  ui['run-button'].disabled = mode === 'build' && (!evaluation.withinParts || !evaluation.inBudget);
+  ui['undo-button'].disabled = mode !== 'build' || !snapshotStack.length;
+  ui['redo-button'].disabled = mode !== 'build' || !redoStack.length;
 }
 
 function stressColorText(load) {
@@ -189,10 +224,7 @@ function stressColorText(load) {
 
 function toWorld(event) {
   const rect = canvas.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) + renderer.cameraX,
-    y: event.clientY - rect.top,
-  };
+  return renderer.toWorld(event.clientX - rect.left, event.clientY - rect.top);
 }
 
 function gridPoint(point) {
@@ -222,7 +254,7 @@ function connectNodes(from, to) {
 }
 
 canvas.addEventListener('pointerdown', (event) => {
-  if (mode !== 'build' && mode !== 'paused') return;
+  if (mode !== 'build') return;
   const point = toWorld(event);
   const nearest = world.getNodeAt(point.x, point.y);
   if (eraseMode) {
@@ -230,11 +262,13 @@ canvas.addEventListener('pointerdown', (event) => {
     if (joint) {
       saveUndo();
       world.removeJoint(joint);
+      clearSelection();
       toast(`Removed ${joint.material} member.`);
       updateHud();
     } else if (nearest >= 0 && !world.nodes[nearest].fixed) {
       saveUndo();
       world.removeNode(nearest);
+      clearSelection();
       toast('Node cleared. Undo can restore the frame.');
       updateHud();
     }
@@ -295,19 +329,13 @@ canvas.addEventListener('pointerup', () => {
 
 ui['mode-button'].addEventListener('click', () => {
   if (mode === 'sim') stopSimulation();
-  else if (mode === 'paused') {
-    mode = 'sim';
-    world.start();
-    ui['mode-button'].textContent = 'SIMULATE';
-  } else {
-    mode = 'build';
-    connectingNode = -1;
-    renderer.setView({ mode, aim: null });
-  }
+  else if (mode === 'report') editRun();
+  else clearSelection();
 });
 ui['run-button'].addEventListener('click', () => {
   if (mode === 'sim') stopSimulation();
-  else if (mode === 'build' || mode === 'paused') startSimulation();
+  else if (mode === 'build') startSimulation();
+  else editRun();
 });
 ui['reset-button'].addEventListener('click', () => {
   if (mode === 'sim') stopSimulation();
@@ -322,6 +350,7 @@ ui['undo-button'].addEventListener('click', () => {
   if (!previous) return;
   redoStack.push(world.snap());
   world.restore(previous);
+  clearSelection();
   updateHud();
 });
 ui['redo-button'].addEventListener('click', () => {
@@ -329,6 +358,7 @@ ui['redo-button'].addEventListener('click', () => {
   if (!next) return;
   snapshotStack.push(world.snap());
   world.restore(next);
+  clearSelection();
   updateHud();
 });
 ui['erase-button'].addEventListener('click', () => {
@@ -340,6 +370,7 @@ ui['erase-button'].addEventListener('click', () => {
 ui['sandbox-button'].addEventListener('click', () => {
   contract = { ...contractByIndex(0), title: 'Free yard', goal: 'No contract. Build, break, and learn at your own pace.', budget: 9999, maxParts: 99, targetX: 1200, score: 'distance' };
   contract.id = 'yard';
+  contract.kind = 'yard';
   contractIndex = 0;
   ui['contract-select'].value = CONTRACTS[0].id;
   world = createWorld(contract);
@@ -359,14 +390,7 @@ ui['stress-button'].addEventListener('click', () => {
   ui['stress-button'].textContent = stressVisible ? 'STRESS ON' : 'STRESS OFF';
   renderer.setView({ stressVisible });
 });
-ui['retry-button'].addEventListener('click', () => {
-  world.restoreBuild();
-  closeReport();
-  mode = 'build';
-  ui['mode-button'].textContent = 'BUILD';
-  ui['run-button'].textContent = '▶ TEST';
-  toast('Build mode · improve a member and test again.');
-});
+ui['retry-button'].addEventListener('click', editRun);
 ui['next-button'].addEventListener('click', () => {
   contractIndex = (contractIndex + 1) % CONTRACTS.length;
   contract = contractByIndex(contractIndex);
@@ -377,7 +401,7 @@ ui['next-button'].addEventListener('click', () => {
   resetWorkshop();
   updateHud();
 });
-ui['continue-button'].addEventListener('click', closeReport);
+ui['continue-button'].addEventListener('click', () => ui['sandbox-button'].click());
 
 function syncEnvironment() {
   const gravity = Number(ui['gravity-range'].value);
@@ -411,53 +435,29 @@ function pollControls() {
 }
 
 function takeScreenshotScene() {
-  if (shot === 'build') return;
-  if (shot === 'collapse') {
-    world.start();
-    mode = 'sim';
-    ui['mode-button'].textContent = 'SIMULATE';
-    ui['mode-button'].classList.remove('active');
-    ui['run-button'].textContent = 'Ⅱ PAUSE';
-    for (const index of [4, 9]) {
-      const joint = world.joints[index];
-      if (!joint) continue;
-      joint.rest = Math.max(1, joint.rest * 0.08);
-    }
-    world.step(STEP);
-    for (const particle of world.particles) {
-      particle.life = 1.4;
-      particle.maxLife = 1.4;
-    }
+  if (!shot) return;
+  if (shot === 'build') {
+    const first = world.nodes[0];
+    renderer.setView({ selectedNode: 0, aim: first, pointer: { x: 458, y: 418 } });
     return;
   }
   if (shot === 'cover') {
-    contractIndex = 1;
-    contract = contractByIndex(contractIndex);
+    contract = CONTRACTS.find((item) => item.id === 'hop');
     ui['contract-select'].value = contract.id;
     world = createWorld(contract);
-    syncEnvironment();
     buildStarter(world, contract);
-    world.start();
-    mode = 'sim';
-    ui['mode-button'].textContent = 'SIMULATE';
-    ui['mode-button'].classList.remove('active');
-    ui['run-button'].textContent = 'Ⅱ PAUSE';
-    controls = { drive: 1, boost: true };
-    for (let frame = 0; frame < 180; frame += 1) world.step(STEP, controls);
-    const joint = world.joints.find((item) => item.material === 'timber');
-    if (joint) {
-      joint.rest = Math.max(1, joint.rest * 0.08);
-      for (let frame = 0; frame < 12; frame += 1) world.step(STEP, controls);
-    }
-    return;
+  } else if (shot === 'collapse') {
+    for (const joint of [...world.joints]) world.removeJoint(joint);
+    world.connect(0, 2, 'timber');
+    world.connect(2, 1, 'timber');
   }
-  if (shot === 'result') {
-    startSimulation();
-    for (let frame = 0; frame < 1800 && world.stats.result === 'simulating'; frame += 1) {
-      world.step(STEP, controls);
-    }
-    finishSimulation(world.stats.result);
-  }
+  startSimulation();
+  controls = { drive: shot === 'cover' ? 1 : 0, boost: shot === 'cover' };
+  const steps = { cover: 87, collapse: 91, result: 1600 };
+  for (let i = 0; i < steps[shot] && world.stats.result === 'simulating'; i += 1) world.step(STEP, controls);
+  if (shot === 'result') finishSimulation(world.stats.result);
+  clearTimeout(toastTimer);
+  ui.toast.classList.remove('show');
 }
 
 buildStarter(world, contract);
@@ -471,19 +471,19 @@ function frame(time) {
   requestAnimationFrame(frame);
   const delta = Math.min(0.08, Math.max(0, (time - lastFrame) / 1000));
   lastFrame = time;
-  if (mode === 'sim') {
+  if (!shot && mode === 'sim') {
     pollControls();
     accumulator += delta * (slow ? 0.25 : simulationScale);
-    while (accumulator >= STEP) {
-      const before = world.stats.result;
+    while (mode === 'sim' && accumulator >= STEP) {
+      const brokenBefore = world.brokenJoints.length;
       world.step(STEP, controls);
       accumulator -= STEP;
-      if (world.brokenJoints.length && before === 'simulating' && world.stats.result === 'simulating') audio.strain();
+      if (world.brokenJoints.length > brokenBefore && world.stats.result === 'simulating') audio.strain();
       const state = world.stats.result;
       if (state === 'passed' || state === 'failed') finishSimulation(state);
     }
     if (controls.boost && Math.random() < 0.08) audio.boost();
-  } else world.step(delta, {});
+  } else if (!shot) world.step(delta, {});
   renderer.draw(world, { controls, mode });
   shotFrameCount += 1;
   if (shot && shotFrameCount > 4) window.__shotReady = true;

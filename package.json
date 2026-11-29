@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build": "esbuild game/src/main.js --bundle --minify --format=iife --outfile=game/fieldworks.min.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }

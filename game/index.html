@@ -128,13 +128,13 @@
       display: none;
       position: absolute;
       inset: 0;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      background: rgba(7, 11, 12, .5);
-      pointer-events: auto;
+      padding-top: 91px;
+      pointer-events: none;
     }
     #result.show { display: flex; }
-    #result-card { width: min(390px, calc(100vw - 36px)); padding: 22px; }
+    #result-card { pointer-events: auto; width: min(390px, calc(100vw - 36px)); padding: 22px; }
     #result-card h2 { margin: 7px 0 10px; color: #e5b866; font-size: 22px; }
     #result-card p { color: #aab1a9; font-size: 11px; line-height: 1.6; }
     #result-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
@@ -191,7 +191,7 @@
         <button id="erase-button" title="Erase">⌫</button>
       </div>
       <div class="tool-row" style="margin-top:6px">
-        <button id="preset-button">LOAD ROVER</button>
+        <button id="preset-button">LOAD BLUEPRINT</button>
       </div>
       <div class="tool-row" style="margin-top:6px">
         <button id="sandbox-button">FREE YARD</button>
@@ -204,14 +204,14 @@
       <div class="metric"><span>PARTS USED</span><strong id="parts-value">0 / 0</strong></div>
       <div class="metric"><span>BUILD COST</span><strong id="budget-value">0 / 0</strong></div>
       <div class="metric"><span>PEAK JOINT LOAD</span><strong id="peak-value">0%</strong></div>
-      <div class="metric"><span>TRAVEL / SCORE</span><strong id="score-value">0 m</strong></div>
+      <div class="metric"><span>PROGRESS / TARGET</span><strong id="score-value">0 m</strong></div>
       <div id="stress-readout">All joints sound. Select a material, then click two grid nodes to span a beam.</div>
       <label class="range-row">GRAVITY<input id="gravity-range" type="range" min="0.35" max="1.8" step="0.05" value="1"><output id="gravity-value">1.00×</output></label>
       <label class="range-row">GUST<input id="wind-range" type="range" min="0" max="3" step="0.1" value="1"><output id="wind-value">1.0×</output></label>
       <label class="range-row">TIME<input id="time-range" type="range" min="0.25" max="2" step="0.25" value="1"><output id="time-value">1.00×</output></label>
     </aside>
     <footer id="tools-bottom" class="panel">
-      <div id="bottom-hints">CLICK NODES TO JOIN · DRAG TO PLACE · A / D DRIVE · SPACE BOOST · T SLOW TIME</div>
+      <div id="bottom-hints">CLICK TO PLACE OR JOIN · A / D DRIVE · SPACE PULSE OR WINCH · T SLOW TIME</div>
       <div class="head-actions">
         <button id="sound-button">SOUND ON</button>
         <button id="stress-button" class="active">STRESS ON</button>
@@ -231,6 +231,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./src/main.js"></script>
+  <script defer src="./fieldworks.min.js"></script>
 </body>
 </html>

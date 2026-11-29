@@ -6,13 +6,13 @@ An original, offline-first engineering sandbox about building field rigs from re
 
 ## Run
 
-Open [`game/index.html`](./game/index.html) in desktop Chrome. The game is static and makes no network requests. Run `npm test` for deterministic physics and contract checks.
+Open [`game/index.html`](./game/index.html) in desktop Chrome. The game is static and makes no network requests. Open it directly from disk, with no local server or network access. After editing a module under `game/src/`, run `npm ci`, `npm run build`, and `npm test`. Commit the generated `game/fieldworks.min.js` alongside the source.
 
 ## Controls
 
 - Select a material, click a node, then click another node to connect a member. Click empty grid to place a node.
-- `A` / `D` or arrow keys drive a powered rig; hold `Space` for a pulse. `T` toggles quarter-speed simulation.
-- Use Build / Test, undo / redo, erase, starter rover, and Free Yard controls in the workshop.
+- `A` / `D` or arrow keys drive a powered rig; press `Space` for a launch or hop pulse and hold it to reel in the winch. `T` toggles quarter-speed simulation.
+- Use Build / Test, undo / redo, erase, contract blueprint, and Free Yard controls in the workshop.
 
 ## Competition
 

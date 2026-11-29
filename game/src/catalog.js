@@ -8,13 +8,13 @@ export const MATERIALS = [
 ];
 
 export const CONTRACTS = [
-  { id: 'span', title: 'The mill gap', goal: 'Build a 150 m bridge and carry the 420 kg stone to the far bank.', budget: 170, maxParts: 18, targetX: 850, payload: 14, kind: 'bridge', score: 'span' },
-  { id: 'rover', title: 'Cinder slope', goal: 'Make a powered crawler travel 180 m without losing its load.', budget: 230, maxParts: 22, targetX: 180, payload: 8, kind: 'rover', score: 'distance' },
-  { id: 'lift', title: 'Windlass duty', goal: 'Raise the iron crate 90 m with a braced tower and cable.', budget: 180, maxParts: 20, targetX: 660, payload: 12, kind: 'lift', score: 'lift' },
-  { id: 'launch', title: 'Orchard shot', goal: 'Throw the test weight past the chalk marker at 180 m.', budget: 210, maxParts: 20, targetX: 180, payload: 9, kind: 'launch', score: 'flight' },
-  { id: 'shelter', title: 'Ashfall shelter', goal: 'Keep the cargo above the ground through a falling-rock test.', budget: 190, maxParts: 20, targetX: 700, payload: 10, kind: 'shelter', score: 'survival' },
-  { id: 'hop', title: 'Ridge survey', goal: 'Build a light rig that clears the ridge and lands past 100 m.', budget: 200, maxParts: 18, targetX: 100, payload: 6, kind: 'hop', score: 'distance' },
-  { id: 'crane', title: 'Dockside crane', goal: 'Hoist the 600 kg cargo to the marked gantry height.', budget: 240, maxParts: 24, targetX: 760, payload: 18, kind: 'lift', score: 'lift' },
+  { id: 'span', title: 'The mill gap', goal: 'Build a continuous deck so the test cart reaches the far bank.', budget: 170, maxParts: 18, targetX: 850, payload: 14, kind: 'bridge', score: 'span' },
+  { id: 'rover', title: 'Cinder slope', goal: 'Drive the crawler 180 m without losing its load. A / D to drive.', budget: 230, maxParts: 22, targetX: 180, payload: 8, kind: 'rover', score: 'distance' },
+  { id: 'lift', title: 'Windlass duty', goal: 'Hold Space to reel in a cable anchored above the iron crate. Lift it 90 m.', budget: 180, maxParts: 20, targetX: 90, payload: 12, kind: 'lift', score: 'lift' },
+  { id: 'launch', title: 'Orchard shot', goal: 'Hold Space to launch the test weight past the 180 m mark in flight.', budget: 210, maxParts: 20, targetX: 180, payload: 9, kind: 'launch', score: 'flight' },
+  { id: 'shelter', title: 'Ashfall shelter', goal: 'Shield the suspended cargo through five rock strikes in 12 seconds.', budget: 190, maxParts: 20, targetX: 700, payload: 10, kind: 'shelter', score: 'survival' },
+  { id: 'hop', title: 'Ridge survey', goal: 'Drive and pulse over the ridge marker, then land with cargo past 100 m.', budget: 230, maxParts: 18, targetX: 100, payload: 6, kind: 'hop', score: 'distance' },
+  { id: 'crane', title: 'Dockside crane', goal: 'Hold Space to hoist the heavy cargo 120 m with an anchored cable.', budget: 240, maxParts: 24, targetX: 120, payload: 18, kind: 'lift', score: 'lift' },
 ];
 
 export function materialById(id) {

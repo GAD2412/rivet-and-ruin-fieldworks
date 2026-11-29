@@ -1,4 +1,4 @@
-import { GROUND_Y, GRID, ORIGIN } from './physics.js';
+import { GROUND_Y, GRID, ORIGIN, RIDGE_OFFSET, RIDGE_HALF_WIDTH, RIDGE_HEIGHT } from './physics.js';
 import { materialById } from './catalog.js';
 
 const COLORS = {
@@ -22,6 +22,9 @@ export function createRenderer(canvas) {
   let height = 720;
   let ratio = 1;
   let cameraX = 0;
+  let zoom = 1;
+  let offsetX = 0;
+  let offsetY = 0;
   let stressVisible = true;
   let selectedNode = -1;
   let pointer = null;
@@ -37,7 +40,7 @@ export function createRenderer(canvas) {
     canvas.height = Math.round(height * ratio);
   }
 
-  function paintBackdrop() {
+  function paintBackdrop(world) {
     const sky = context.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, COLORS.skyTop);
     sky.addColorStop(0.74, COLORS.skyBottom);
@@ -77,7 +80,12 @@ export function createRenderer(canvas) {
     context.lineTo(width, GROUND_Y);
     context.stroke();
 
-    const markerX = 850 - cameraX;
+    const cargo = world.nodes.find((node) => node.payload);
+    const start = world.runOrigin?.x ?? cargo?.x ?? ORIGIN.x;
+    const kind = world.contract.kind;
+    const target = kind === 'bridge' ? world.contract.targetX : start + world.contract.targetX;
+    const markerX = ['bridge', 'rover', 'launch', 'hop'].includes(kind) && world.contract.id !== 'yard'
+      ? (target - cameraX) * zoom + offsetX : -1;
     if (markerX > 0 && markerX < width) {
       context.setLineDash([5, 6]);
       context.strokeStyle = 'rgba(229, 184, 102, .55)';
@@ -88,7 +96,7 @@ export function createRenderer(canvas) {
       context.setLineDash([]);
       context.fillStyle = '#e5b866';
       context.font = '10px ui-monospace, monospace';
-      context.fillText('FIELD MARKER / 150 m', markerX + 8, GROUND_Y - 128);
+      context.fillText('DELIVERY MARK', markerX + 8, GROUND_Y - 128);
     }
   }
 
@@ -100,8 +108,8 @@ export function createRenderer(canvas) {
     const bx = b.x - cameraX;
     const ay = a.y;
     const by = b.y;
-    if (Math.max(ax, bx) < -50 || Math.min(ax, bx) > width + 50) return;
-    const color = joint.broken ? '#d95343' : stressVisible ? stressColor(joint.load) : part.color;
+    if (Math.max(ax, bx) * zoom + offsetX < -50 || Math.min(ax, bx) * zoom + offsetX > width + 50) return;
+    const color = joint.broken ? '#d95343' : stressVisible && joint.load > 0.55 ? stressColor(joint.load) : part.color;
     context.lineWidth = selected ? 7 : joint.material === 'steel' ? 6 : joint.material === 'timber' ? 7 : 3;
     context.lineCap = 'round';
     context.strokeStyle = joint.broken ? 'rgba(217, 83, 67, .78)' : color;
@@ -169,7 +177,7 @@ export function createRenderer(canvas) {
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i];
       const x = node.x - cameraX;
-      if (x < -32 || x > width + 32) continue;
+      if (x * zoom + offsetX < -32 || x * zoom + offsetX > width + 32) continue;
       if (node.payload) {
         context.save();
         context.translate(x, node.y);
@@ -232,7 +240,7 @@ export function createRenderer(canvas) {
       const b = world.nodes[joint.b];
       const x = (a.x + b.x) / 2 - cameraX;
       const y = (a.y + b.y) / 2;
-      if (x < 0 || x > width) continue;
+      if (x * zoom + offsetX < 0 || x * zoom + offsetX > width) continue;
       const length = 13 + Math.min(20, joint.load * 13);
       context.strokeStyle = stressColor(joint.load);
       context.fillStyle = stressColor(joint.load);
@@ -261,44 +269,101 @@ export function createRenderer(canvas) {
     }
     context.globalAlpha = 1;
     if (controls.boost) {
-      const drive = world.nodes.filter((node) => node.tag === 'drive');
-      for (const node of drive) {
-        const x = node.x - cameraX - 10;
-        const glow = context.createRadialGradient(x, node.y, 1, x, node.y, 32 + Math.random() * 8);
+      const drive = world.joints.filter((joint) => joint.thruster && !joint.broken);
+      for (const motor of drive) {
+        const nozzle = world.nodes[motor.b];
+        context.save();
+        context.translate(nozzle.x - cameraX, nozzle.y);
+        context.rotate(motor.angle + Math.PI);
+        const x = 0;
+        const y = 0;
+        const glow = context.createRadialGradient(x, y, 1, x, y, 34);
         glow.addColorStop(0, 'rgba(255, 213, 122, .8)');
         glow.addColorStop(1, 'rgba(236, 99, 50, 0)');
         context.fillStyle = glow;
-        context.fillRect(x - 40, node.y - 40, 80, 80);
+        context.fillRect(x - 40, y - 40, 80, 80);
         context.fillStyle = '#ffd17c';
         context.beginPath();
-        context.moveTo(x - 3, node.y - 7);
-        context.lineTo(x - 23 - Math.random() * 9, node.y);
-        context.lineTo(x - 3, node.y + 7);
+        context.moveTo(x - 3, y - 7);
+        context.lineTo(x - 27, y);
+        context.lineTo(x - 3, y + 7);
         context.closePath();
         context.fill();
+        context.restore();
       }
     }
   }
 
-  function follow(nodes, result) {
-    if (result !== 'simulating') return;
-    const drive = nodes.find((node) => node.tag === 'drive');
-    if (drive) cameraX += (Math.max(0, drive.x - width * 0.43) - cameraX) * 0.035;
-    else {
-      const payload = nodes.find((node) => node.payload);
-      if (payload && payload.x > width * 0.7) cameraX += (payload.x - width * 0.58 - cameraX) * 0.025;
+  function follow(world, mode) {
+    if (!world.nodes.length) return;
+    const cargo = world.nodes.find((node) => node.payload);
+    const xs = world.nodes.map((node) => node.x);
+    if (mode === 'build' && world.contract.kind === 'bridge') xs.push(world.contract.targetX);
+    const min = Math.min(...xs);
+    const max = Math.max(...xs);
+    const sceneWidth = Math.max(240, width - 510);
+    const nextZoom = Math.min(mode === 'build' ? 1.15 : 2.1, sceneWidth / Math.max(300, max - min + 55), height / 475);
+    const center = mode === 'build' && world.contract.kind === 'bridge' ? 620 : (max + min) / 2;
+    if (mode !== 'build' || !cameraX) {
+      zoom = nextZoom;
+      cameraX = center;
+      if (mode !== 'build' && cargo && world.contract.kind !== 'bridge') cameraX = (center * 2 + cargo.x) / 3;
     }
-    cameraX = Math.max(0, Math.min(900, cameraX));
+    offsetX = width * 0.47;
+    offsetY = Math.min(GROUND_Y, height - 95) - GROUND_Y * zoom;
+  }
+
+  function drawTerrain(world) {
+    const floor = GROUND_Y;
+    if (world.contract.kind === 'bridge') {
+      for (const edge of [330, 910]) {
+        const x = edge - cameraX;
+        const left = edge < 620 ? x - 102 : x;
+        const y = 496;
+        context.fillStyle = '#343934';
+        context.fillRect(left, y, 102, floor - y);
+        context.strokeStyle = '#6e7464';
+        context.lineWidth = 3;
+        context.strokeRect(left, y, 102, floor - y);
+        context.lineWidth = 1;
+        for (let layer = 1; layer < 4; layer += 1) {
+          const seam = y + layer * 23;
+          context.beginPath();
+          context.moveTo(left, seam);
+          context.lineTo(left + 102, seam);
+          context.stroke();
+        }
+      }
+    }
+    if (world.contract.kind === 'hop') {
+      const cargo = world.nodes.find((node) => node.payload);
+      if (!cargo) return;
+      const x = (world.runOrigin?.x ?? cargo.x) + RIDGE_OFFSET - cameraX;
+      context.fillStyle = '#787258';
+      context.beginPath();
+      context.moveTo(x - RIDGE_HALF_WIDTH, floor);
+      context.lineTo(x, floor - RIDGE_HEIGHT);
+      context.lineTo(x + RIDGE_HALF_WIDTH, floor);
+      context.fill();
+    }
   }
 
   function draw(world, state = {}) {
-    follow(world.nodes, world.stats.result);
+    follow(world, state.mode);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    paintBackdrop();
+    paintBackdrop(world);
+    context.setTransform(ratio * zoom, 0, 0, ratio * zoom, ratio * offsetX, ratio * offsetY);
+    drawTerrain(world);
     const nodes = world.nodes;
     for (const joint of world.joints) drawJoint(joint, nodes, joint === state.selectedJoint);
     drawNodes(nodes);
-    drawForces(world);
+    if (stressVisible) drawForces(world);
+    for (const rock of world.rocks) {
+      context.fillStyle = '#a69071';
+      context.beginPath();
+      context.arc(rock.x - cameraX, rock.y, rock.radius, 0, Math.PI * 2);
+      context.fill();
+    }
     drawEffects(world, state.controls ?? {});
     if (aim && pointer && mode === 'build') {
       context.setLineDash([4, 4]);
@@ -309,13 +374,15 @@ export function createRenderer(canvas) {
       context.stroke();
       context.setLineDash([]);
     }
-    const markerX = ORIGIN.x - cameraX;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const markerX = (ORIGIN.x - cameraX) * zoom + offsetX;
     context.fillStyle = '#e4d3a9';
     context.font = '9px ui-monospace, monospace';
     context.fillText('WORKSHOP / GRID 1 m', Math.max(12, markerX - 80), height - 79);
   }
 
   function setView(next) {
+    if ('mode' in next && next.mode === 'build') cameraX = 0;
     if ('selectedNode' in next) selectedNode = next.selectedNode;
     if ('pointer' in next) pointer = next.pointer;
     if ('aim' in next) aim = next.aim;
@@ -325,5 +392,5 @@ export function createRenderer(canvas) {
 
   window.addEventListener('resize', resize);
   resize();
-  return { draw, setView, get cameraX() { return cameraX; }, set cameraX(value) { cameraX = Math.max(0, value); } };
+  return { draw, setView, toWorld: (x, y) => ({ x: (x - offsetX) / zoom + cameraX, y: (y - offsetY) / zoom }), get cameraX() { return cameraX; }, set cameraX(value) { cameraX = Math.max(0, value); } };
 }

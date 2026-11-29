@@ -1,11 +1,15 @@
+import { contractProgress } from './contracts.js';
 import { materialById } from './catalog.js';
 
 export const STEP = 1 / 120;
 export const GRAVITY = 520;
 export const GROUND_Y = 590;
 export const GRID = 34;
+export const RIDGE_OFFSET = 72;
+export const RIDGE_HALF_WIDTH = 24;
+export const RIDGE_HEIGHT = 36;
 export const ORIGIN = { x: 330, y: 465 };
-const MAX_STRESS = 4;
+
 
 export function createWorld(contract) {
   const nodes = [];
@@ -18,10 +22,11 @@ export function createWorld(contract) {
   let result = 'building';
   let charge = 0;
   let wind = 0;
-  let runStartX = ORIGIN.x;
   let gravityScale = 1;
   let windScale = 1;
-  let buildPositions = null;
+  let buildSnapshot = null;
+  let run = null;
+  const rocks = [];
   const initialSeed = [...contract.id].reduce((seed, character) => (Math.imul(seed ^ character.charCodeAt(0), 16777619) >>> 0), 2166136261) || 1;
   let randomState = initialSeed;
 
@@ -74,10 +79,10 @@ export function createWorld(contract) {
       joints: joints.map((joint) => ({ ...joint })),
       particles: particles.map((particle) => ({ ...particle })),
       peakLoad, elapsed, distance, score, result, charge, wind,
-      runStartX,
       gravityScale, windScale,
       randomState,
-      buildPositions: buildPositions?.map((node) => ({ ...node })) ?? null,
+      run: run && { ...run },
+      rocks: rocks.map((rock) => ({ ...rock })),
     };
   }
 
@@ -86,11 +91,12 @@ export function createWorld(contract) {
     joints.splice(0, joints.length, ...snapshot.joints.map((joint) => ({ ...joint })));
     particles.splice(0, particles.length, ...snapshot.particles.map((particle) => ({ ...particle })));
     ({ peakLoad, elapsed, distance, score, result, charge, wind } = snapshot);
-    runStartX = snapshot.runStartX ?? ORIGIN.x;
     gravityScale = snapshot.gravityScale ?? 1;
     windScale = snapshot.windScale ?? 1;
     randomState = snapshot.randomState ?? initialSeed;
-    buildPositions = snapshot.buildPositions?.map((node) => ({ ...node })) ?? null;
+    buildSnapshot = null;
+    run = snapshot.run && { ...snapshot.run };
+    rocks.splice(0, rocks.length, ...(snapshot.rocks ?? []).map((rock) => ({ ...rock })));
   }
 
   function clear() {
@@ -104,11 +110,12 @@ export function createWorld(contract) {
     result = 'building';
     charge = 0;
     wind = 0;
-    runStartX = ORIGIN.x;
     gravityScale = 1;
     windScale = 1;
     randomState = initialSeed;
-    buildPositions = null;
+    buildSnapshot = null;
+    run = null;
+    rocks.length = 0;
   }
 
   function addParticle(x, y, color, count = 4, speed = 80) {
@@ -131,27 +138,53 @@ export function createWorld(contract) {
   }
 
   function positionStep(dt, controls) {
+    if (run && controls.boost && !run.pulsed && ['launch', 'hop'].includes(contract.kind)) {
+      const motor = joints.find((joint) => joint.thruster && !joint.broken);
+      if (motor) {
+        const queue = [motor.a];
+        const connected = new Set(queue);
+        for (const index of queue) {
+          for (const joint of joints) {
+            if (joint.broken) continue;
+            const neighbor = joint.a === index ? joint.b : joint.b === index ? joint.a : -1;
+            if (neighbor >= 0 && !connected.has(neighbor)) {
+              connected.add(neighbor);
+              queue.push(neighbor);
+            }
+          }
+        }
+        for (const index of connected) {
+          const node = nodes[index];
+          if (node.fixed) continue;
+          node.px += Math.cos(motor.angle) * 415 * dt;
+          node.py += Math.sin(motor.angle) * 415 * dt;
+        }
+        run.pulsed = true;
+      }
+    }
     const forces = nodes.map(() => ({ x: 0, y: 0 }));
     for (const joint of joints) {
       if (joint.broken) continue;
-      if (joint.wheel && controls.drive) {
-        forces[joint.a].x += controls.drive * 1600;
-        forces[joint.b].x += controls.drive * 1600;
+      if (joint.wheel && controls.drive && (nodes[joint.a].ground || nodes[joint.b].ground)) {
+        forces[joint.a].x += controls.drive * 3000;
+        forces[joint.b].x += controls.drive * 3000;
       }
-      if (joint.thruster && controls.boost) {
-        forces[joint.a].x += Math.cos(joint.angle) * 460;
-        forces[joint.a].y += Math.sin(joint.angle) * 460;
+      if (joint.thruster && controls.boost && !run?.pulsed) {
+        forces[joint.a].x -= Math.cos(joint.angle) * 3200;
+        forces[joint.a].y -= Math.sin(joint.angle) * 3200;
+      }
+      if (contract.kind === 'lift' && joint.material === 'cable' && nodes[joint.a].fixed && controls.boost) {
+        joint.rest = Math.max(24, joint.rest - 36 * dt);
       }
     }
-    for (const node of nodes) {
+    for (const [index, node] of nodes.entries()) {
       if (node.fixed) continue;
       const vx = (node.x - node.px) * 0.992;
       const vy = (node.y - node.py) * 0.992;
-      const index = nodes.indexOf(node);
       node.px = node.x;
       node.py = node.y;
       node.x += vx + (wind + forces[index].x) / node.mass * dt * dt;
-      node.y += vy + (GRAVITY * gravityScale + forces[index].y) / node.mass * dt * dt;
+      node.y += vy + (GRAVITY * gravityScale + forces[index].y / node.mass) * dt * dt;
     }
 
     for (let iteration = 0; iteration < 6; iteration += 1) {
@@ -189,19 +222,23 @@ export function createWorld(contract) {
       for (const node of nodes) {
         if (node.fixed) continue;
         const radius = node.radius;
-        if (node.y + radius > GROUND_Y && !node.payload) {
+        const ridge = contract.kind === 'hop' && run
+          ? RIDGE_HEIGHT * Math.max(0, 1 - Math.abs(node.x - run.x - RIDGE_OFFSET) / RIDGE_HALF_WIDTH)
+          : 0;
+        const floor = GROUND_Y - ridge;
+        if (node.y + radius >= floor && (!node.payload || contract.kind === 'launch' || contract.id === 'yard')) {
           const index = nodes.indexOf(node);
           const adjacent = joints.filter((joint) => !joint.broken && (joint.a === index || joint.b === index));
           const restitution = adjacent.length ? Math.max(...adjacent.map((joint) => joint.restitution)) : 0.04;
           const friction = adjacent.length ? Math.max(...adjacent.map((joint) => joint.friction)) : 0.5;
           const impact = node.y - node.py;
-          node.y = GROUND_Y - radius;
+          node.y = floor - radius;
           node.py = node.y + impact * restitution;
           node.px = node.x - (node.x - node.px) * (1 - friction * 0.12);
           node.ground = true;
         } else node.ground = false;
-        if (node.payload && node.y + radius > GROUND_Y) {
-          node.y = GROUND_Y - radius;
+        if (node.payload && node.y + radius > floor && contract.kind !== 'launch' && contract.id !== 'yard') {
+          node.y = floor - radius;
           node.py = node.y;
           result = 'failed';
           addParticle(node.x, node.y, '#e1a15e', 8, 70);
@@ -212,21 +249,69 @@ export function createWorld(contract) {
     }
   }
 
-  function evaluate() {
+  function updateBridgeCart(cargo, dt) {
+    if (run.deckLost) return;
+    const x = cargo.x + 74 * dt;
+    for (const joint of joints) {
+      if (joint.broken || !['timber', 'steel'].includes(joint.material)) continue;
+      const [a, b] = [nodes[joint.a], nodes[joint.b]];
+      if (x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x) || Math.abs(a.y - b.y) > 30) continue;
+      const t = (x - a.x) / (b.x - a.x);
+      if (!Number.isFinite(t)) continue;
+      const y = a.y + (b.y - a.y) * t - cargo.radius;
+      if (Math.abs(y - cargo.y) > 24) continue;
+      Object.assign(cargo, { x, px: x, y, py: y });
+      if (!a.fixed) a.py -= 1.8 * (1 - t);
+      if (!b.fixed) b.py -= 1.8 * t;
+      return;
+    }
+    run.deckLost = true;
+    addParticle(cargo.x, cargo.y + cargo.radius, '#d7a364', 16, 88);
+  }
+
+  function updateRockfall(cargo, dt) {
+    if (elapsed >= 2 + run.rockCount * 2 && run.rockCount < 5) {
+      const offset = [0, -42, 40, -16, 24][run.rockCount++];
+      rocks.push({ x: run.x + offset, y: 160, speed: 0, radius: 15 });
+    }
+    for (let i = rocks.length - 1; i >= 0; i -= 1) {
+      const rock = rocks[i];
+      rock.speed += GRAVITY * dt;
+      rock.y += rock.speed * dt;
+      const roof = joints.find((joint) => {
+        if (joint.broken || !['timber', 'steel'].includes(joint.material)) return false;
+        const [a, b] = [nodes[joint.a], nodes[joint.b]];
+        if (rock.x < Math.min(a.x, b.x) || rock.x > Math.max(a.x, b.x) || a.x === b.x) return false;
+        const y = a.y + (b.y - a.y) * (rock.x - a.x) / (b.x - a.x);
+        return Math.abs(rock.y - y) <= rock.radius;
+      });
+      if (roof) {
+        for (const node of [nodes[roof.a], nodes[roof.b]]) if (!node.fixed) node.py -= rock.speed * dt * 2;
+      } else if (Math.hypot(rock.x - cargo.x, rock.y - cargo.y) < rock.radius + cargo.radius) {
+        result = 'failed';
+      } else if (rock.y < GROUND_Y) continue;
+      addParticle(rock.x, rock.y, '#d7a364', 12, 96);
+      rocks.splice(i, 1);
+    }
+  }
+
+  function evaluate(dt) {
     if (result !== 'simulating') return;
-    const payload = nodes.find((node) => node.payload);
-    const maxX = nodes.reduce((max, node) => Math.max(max, node.x), 0);
-    const minY = nodes.reduce((min, node) => Math.min(min, node.y), GROUND_Y);
-    distance = Math.max(distance, Math.max(0, maxX - runStartX));
-    const intact = joints.filter((joint) => !joint.broken).length;
-    const safeLoad = peakLoad < MAX_STRESS;
-    if (contract.score === 'span' && elapsed >= 8 && intact >= 5 && payload && payload.y < GROUND_Y - 15 && safeLoad) result = 'passed';
-    else if (contract.score === 'distance' && elapsed >= 2 && distance >= contract.targetX) result = 'passed';
-    else if (contract.score === 'lift' && elapsed >= 8 && intact >= 5 && payload && payload.y < GROUND_Y - 15 && safeLoad) result = 'passed';
-    else if (contract.score === 'flight' && elapsed >= 4 && distance >= contract.targetX && payload && payload.y < GROUND_Y - 28) result = 'passed';
-    else if (contract.score === 'survival' && elapsed >= 12 && intact >= 5 && payload && payload.y < GROUND_Y - 15) result = 'passed';
+    const cargo = nodes.find((node) => node.payload);
+    if (cargo && run) {
+      if (contract.kind === 'bridge') updateBridgeCart(cargo, dt);
+      if (contract.kind === 'shelter') updateRockfall(cargo, dt);
+      if (contract.kind === 'launch' && run.y - cargo.y >= 36) run.airborne = true;
+      if (contract.kind === 'hop') {
+        if (cargo.x >= run.x + RIDGE_OFFSET && cargo.y <= 500) run.clearedRidge = true;
+        if (run.clearedRidge && cargo.y > 500 && nodes.some((node) => node.tag === 'wheel' && node.ground)) run.landed = true;
+      }
+      distance = Math.max(distance, cargo.x - run.x);
+    }
+    const progress = contractProgress(contract, nodes, joints, run, elapsed);
+    if (result === 'simulating' && progress.complete) result = 'passed';
     if (contract.id !== 'yard' && elapsed >= 24 && result === 'simulating') result = 'failed';
-    score = Math.floor(distance / 10) + Math.max(0, Math.floor((GROUND_Y - minY) / 12));
+    score = Math.max(0, Math.floor(progress.progress));
   }
 
   function step(dt, controls = {}) {
@@ -239,7 +324,7 @@ export function createWorld(contract) {
     wind = controls.wind ?? Math.sin(elapsed * 0.72) * 22 * windScale;
     positionStep(dt, controls);
     updateParticles(dt);
-    evaluate();
+    evaluate(dt);
     return result;
   }
 
@@ -258,6 +343,9 @@ export function createWorld(contract) {
   }
 
   function start() {
+    buildSnapshot = snap();
+    const cargo = nodes.find((node) => node.payload);
+    run = cargo ? { x: cargo.x, y: cargo.y, rockCount: 0 } : null;
     result = 'simulating';
     elapsed = 0;
     peakLoad = 0;
@@ -266,8 +354,6 @@ export function createWorld(contract) {
       joint.load = 0;
       if (!joint.broken) joint.rest = joint.baseRest;
     }
-    buildPositions = nodes.map((node) => ({ ...node }));
-    runStartX = nodes.reduce((max, node) => Math.max(max, node.x), ORIGIN.x);
   }
 
   function addPayload(x, y, mass = 9) {
@@ -303,20 +389,11 @@ export function createWorld(contract) {
       return true;
     },
     restoreBuild() {
-      if (!buildPositions || buildPositions.length !== nodes.length) return;
-      for (let i = 0; i < nodes.length; i += 1) {
-        const saved = buildPositions[i];
-        nodes[i].x = saved.x;
-        nodes[i].y = saved.y;
-        nodes[i].px = saved.x;
-        nodes[i].py = saved.y;
-      }
-      result = 'building';
-      elapsed = 0;
-      distance = 0;
-      peakLoad = 0;
-      particles.length = 0;
+      if (buildSnapshot) restore(buildSnapshot);
     },
+    get progress() { return contractProgress(contract, nodes, joints, run, elapsed); },
+    get runOrigin() { return run; },
+    get rocks() { return rocks; },
     get stats() { return { peakLoad, elapsed, distance, score, result, charge, wind, cost: totalCost() }; },
     get brokenJoints() { return joints.filter((joint) => joint.broken); },
     get contract() { return contract; },
