@@ -2,10 +2,10 @@ import { GROUND_Y, GRID, ORIGIN, RIDGE_OFFSET, RIDGE_HALF_WIDTH, RIDGE_HEIGHT } 
 import { materialById } from './catalog.js';
 
 const COLORS = {
-  skyTop: '#172225',
-  skyBottom: '#39403a',
-  hill: '#3a443d',
-  ground: '#252d2a',
+  skyTop: '#203b4a',
+  skyBottom: '#728682',
+  hill: '#405b5d',
+  ground: '#273e41',
   grid: 'rgba(217, 191, 131, .09)',
   text: '#e8e4d8',
 };
@@ -134,7 +134,7 @@ export function createRenderer(canvas) {
     if (joint.broken) {
       context.lineWidth = 8;
       context.lineCap = 'butt';
-      context.strokeStyle = '#d27147';
+      context.strokeStyle = '#ff7851';
       const dx = bx - ax;
       const dy = by - ay;
       context.beginPath();
@@ -272,7 +272,7 @@ export function createRenderer(canvas) {
         context.beginPath();
         context.arc(x, node.y, node.radius, 0, Math.PI * 2);
         context.fill();
-      } else if (wheelEnds.has(index) || node.tag === 'wheel') {
+      } else if (wheelEnds.has(i) || node.tag === 'wheel') {
         context.fillStyle = '#232b2a';
         context.strokeStyle = '#cfbe93';
         context.lineWidth = 2;
