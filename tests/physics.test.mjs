@@ -179,3 +179,21 @@ test('cable saves credits at Mill Gap, while the heavier load requires more rese
   assert.equal(build(freight, 'cable').state, 'failed');
   assert.equal(build(freight, 'steel').state, 'passed');
 });
+
+test('a wheel placed on an ordinary node makes ground contact at wheel radius', () => {
+  const world = createWorld({ ...CONTRACTS[0], id: 'yard', kind: 'yard' });
+  const axle = world.nodeAt(430, GROUND_Y - 40);
+  const wheel = world.nodeAt(430, GROUND_Y - 10);
+  world.connect(axle, wheel, 'wheel');
+  world.start();
+  world.step(STEP);
+  assert.equal(world.nodes[wheel].ground, true);
+  assert.ok(world.nodes[wheel].y <= GROUND_Y - 16);
+});
+
+test('Quarry Storm shows seven required strikes before running', () => {
+  const contract = CONTRACTS.find(({ id }) => id === 'storm-shelter');
+  const world = createWorld(contract);
+  buildStarter(world, contract);
+  assert.deepEqual(world.progress, { complete: false, progress: 0, target: 7 });
+});

@@ -227,7 +227,7 @@ export function createRenderer(canvas) {
     context.restore();
   }
 
-  function drawNodes(nodes, bridge) {
+  function drawNodes(nodes, bridge, wheelEnds) {
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i];
       const x = node.x - cameraX;
@@ -257,7 +257,7 @@ export function createRenderer(canvas) {
         context.beginPath();
         context.arc(x, node.y, node.radius, 0, Math.PI * 2);
         context.fill();
-      } else if (node.tag === 'drive' || node.color === '#4b5350') {
+      } else if (wheelEnds.has(index) || node.tag === 'wheel') {
         context.fillStyle = '#232b2a';
         context.strokeStyle = '#cfbe93';
         context.lineWidth = 2;
@@ -491,7 +491,8 @@ export function createRenderer(canvas) {
     drawTerrain(world);
     const nodes = world.nodes;
     for (const joint of world.joints) drawJoint(joint, nodes, joint === state.selectedJoint);
-    drawNodes(nodes, world.contract.kind === 'bridge');
+    const wheelEnds = new Set(world.joints.filter((joint) => joint.wheel && !joint.broken).map((joint) => joint.b));
+    drawNodes(nodes, world.contract.kind === 'bridge', wheelEnds);
     if (stressVisible) drawForces(world);
     for (const rock of world.rocks) {
       const x = rock.x - cameraX;

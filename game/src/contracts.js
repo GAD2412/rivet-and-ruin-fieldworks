@@ -3,7 +3,7 @@ export const strikeInterval = (contract) => contract.strikeInterval ?? 2;
 
 export function contractProgress(contract, nodes, joints, run, elapsed) {
   const cargo = nodes.find((node) => node.payload);
-  if (!cargo || !run) return { complete: false, progress: 0, target: contract.targetX };
+  if (!cargo || !run) return { complete: false, progress: 0, target: contract.kind === 'shelter' ? shelterOffsets(contract).length : contract.targetX };
   const travel = cargo.x - run.x;
   const lift = run.y - cargo.y;
   const attached = joints.some((joint) => !joint.broken && (nodes[joint.a] === cargo || nodes[joint.b] === cargo));

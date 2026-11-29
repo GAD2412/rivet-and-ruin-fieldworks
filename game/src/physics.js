@@ -162,6 +162,7 @@ export function createWorld(contract) {
         run.pulsed = true;
       }
     }
+    const wheelEnds = new Set(joints.filter((joint) => joint.wheel && !joint.broken).map((joint) => joint.b));
     const forces = nodes.map(() => ({ x: 0, y: 0 }));
     for (const joint of joints) {
       if (joint.broken) continue;
@@ -223,15 +224,14 @@ export function createWorld(contract) {
         b.y -= dy * correction * shareB;
       }
 
-      for (const node of nodes) {
+      for (const [index, node] of nodes.entries()) {
         if (node.fixed) continue;
-        const radius = node.radius;
+        const radius = wheelEnds.has(index) ? Math.max(16, node.radius) : node.radius;
         const ridge = contract.kind === 'hop' && run
           ? RIDGE_HEIGHT * Math.max(0, 1 - Math.abs(node.x - run.x - RIDGE_OFFSET) / RIDGE_HALF_WIDTH)
           : 0;
         const floor = GROUND_Y - ridge;
         if (node.y + radius >= floor && (!node.payload || contract.kind === 'launch' || contract.id === 'yard')) {
-          const index = nodes.indexOf(node);
           const adjacent = joints.filter((joint) => !joint.broken && (joint.a === index || joint.b === index));
           const restitution = adjacent.length ? Math.max(...adjacent.map((joint) => joint.restitution)) : 0.04;
           const friction = adjacent.length ? Math.max(...adjacent.map((joint) => joint.friction)) : 0.5;
@@ -313,7 +313,7 @@ export function createWorld(contract) {
       if (contract.kind === 'launch' && run.y - cargo.y >= 36) run.airborne = true;
       if (contract.kind === 'hop') {
         if (cargo.x >= run.x + RIDGE_OFFSET && cargo.y <= 500) run.clearedRidge = true;
-        if (run.clearedRidge && cargo.y > 500 && nodes.some((node) => node.tag === 'wheel' && node.ground)) run.landed = true;
+        if (run.clearedRidge && cargo.y > 500 && joints.some((joint) => joint.wheel && !joint.broken && nodes[joint.b].ground)) run.landed = true;
       }
       distance = Math.max(distance, cargo.x - run.x);
     }

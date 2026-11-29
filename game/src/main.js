@@ -69,8 +69,8 @@ ui['contract-select'].addEventListener('change', () => {
   contractIndex = CONTRACTS.findIndex((entry) => entry.id === ui['contract-select'].value);
   contract = contractByIndex(contractIndex);
   world = createWorld(contract);
-  syncEnvironment();
   buildStarter(world, contract, { unbraced: true });
+  syncEnvironment();
   resetWorkshop();
   updateHud();
   toast(`Field order changed: ${contract.title}`);
@@ -124,6 +124,7 @@ function clearSelection() {
 function editRun() {
   const fracture = world.runOrigin?.firstBreak;
   world.restoreBuild();
+  syncEnvironment();
   if (fracture) {
     selectedMaterial = 'steel';
     eraseMode = false;
@@ -157,6 +158,10 @@ function loadBlueprint() {
 }
 
 function startSimulation() {
+  if (contract.id !== 'yard' && !world.nodes.some((node) => node.payload)) {
+    toast('Load a blueprint to restore the contract cargo.');
+    return;
+  }
   if (!world.joints.length) {
     toast('Add at least one beam before testing the build.');
     return;
@@ -282,7 +287,7 @@ canvas.addEventListener('pointerdown', (event) => {
       clearSelection();
       toast(`Removed ${joint.material} member.`);
       updateHud();
-    } else if (nearest >= 0 && !world.nodes[nearest].fixed) {
+    } else if (nearest >= 0 && !world.nodes[nearest].fixed && (contract.id === 'yard' || !world.nodes[nearest].payload)) {
       saveUndo();
       world.removeNode(nearest);
       clearSelection();
@@ -367,6 +372,7 @@ ui['undo-button'].addEventListener('click', () => {
   if (!previous) return;
   redoStack.push(world.snap());
   world.restore(previous);
+  syncEnvironment();
   clearSelection();
   updateHud();
 });
@@ -375,6 +381,7 @@ ui['redo-button'].addEventListener('click', () => {
   if (!next) return;
   snapshotStack.push(world.snap());
   world.restore(next);
+  syncEnvironment();
   clearSelection();
   updateHud();
 });
@@ -391,8 +398,8 @@ ui['sandbox-button'].addEventListener('click', () => {
   contractIndex = 0;
   ui['contract-select'].value = CONTRACTS[0].id;
   world = createWorld(contract);
-  syncEnvironment();
   buildStarter(world, contract, { unbraced: true });
+  syncEnvironment();
   resetWorkshop();
   updateHud();
   toast('Free yard opened · unlimited materials and no contract timer.');
@@ -413,8 +420,8 @@ ui['next-button'].addEventListener('click', () => {
   contract = contractByIndex(contractIndex);
   ui['contract-select'].value = contract.id;
   world = createWorld(contract);
-  syncEnvironment();
   buildStarter(world, contract, { unbraced: true });
+  syncEnvironment();
   resetWorkshop();
   updateHud();
 });
@@ -440,7 +447,7 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyF' && !event.repeat) ui['sandbox-button'].click();
   if (event.code === 'KeyX' && !event.repeat) ui['erase-button'].click();
   if (event.code === 'Escape' && mode === 'sim') stopSimulation();
-  if (event.code === 'Space') event.preventDefault();
+  if (event.code === 'Space' && mode === 'sim') event.preventDefault();
 });
 window.addEventListener('keyup', (event) => held.delete(event.code));
 window.addEventListener('blur', () => held.clear());
