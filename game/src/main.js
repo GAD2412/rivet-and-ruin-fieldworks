@@ -482,7 +482,7 @@ function takeScreenshotScene() {
   for (let step = 0; step < (shot === 'flight' ? 87 : 1600) && world.stats.result === 'simulating'; step += 1) {
     if (shot === 'salvage') controls.boost = world.joints.at(-1).rest > 100;
     world.step(STEP, controls);
-    if (shot === 'shelter' && world.stats.elapsed > 4.47) break;
+    if (shot === 'shelter' && world.runOrigin.rockCount === 2 && world.runOrigin.lastImpact && world.stats.elapsed - world.runOrigin.lastImpact.time < STEP / 2) break;
     if (shot === 'cover' && world.runOrigin.firstBreak) {
       fractureTime ??= world.stats.elapsed;
       if (world.stats.elapsed - fractureTime > 0.14) break;

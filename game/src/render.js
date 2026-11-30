@@ -443,7 +443,17 @@ export function createRenderer(canvas) {
       context.stroke();
       context.font = 'bold 13px ui-monospace, monospace';
       context.fillStyle = '#d9e9c9';
-      context.fillText('PUMP BERTH', x + 43, berth.y - 5);
+      if (world.stats.result === 'passed') {
+        context.fillStyle = '#a1f4bd';
+        context.fillRect(x + 35, berth.y - 28, 150, 35);
+        context.fillStyle = '#12382d';
+        context.font = 'bold 22px system-ui, sans-serif';
+        context.fillText('✓ SECURED', x + 42, berth.y - 3);
+        context.font = 'bold 13px ui-monospace, monospace';
+        context.fillStyle = '#e5ffe8';
+      } else {
+        context.fillText('PUMP BERTH', x + 43, berth.y - 5);
+      }
       context.fillText(Math.min(1, world.runOrigin?.steady ?? 0).toFixed(1) + ' / 1.0 s', x + 43, berth.y + 13);
     }
     if (world.contract.kind === 'shelter') {
@@ -554,6 +564,25 @@ export function createRenderer(canvas) {
     if (lastImpact && world.stats.elapsed - lastImpact.time < .45) {
       const x = lastImpact.x - cameraX;
       const y = lastImpact.y;
+      // Debris separates along the contact face as the rock breaks.
+      const age = world.stats.elapsed - lastImpact.time;
+      context.save();
+      context.translate(x, y);
+      context.fillStyle = '#d5ae7f';
+      context.strokeStyle = '#ffe1aa';
+      for (const direction of [-1, 1]) {
+        const dx = direction * (2 + age * 55);
+        const dy = age * (age * 110 - 38);
+        context.beginPath();
+        context.moveTo(dx, dy - 14);
+        context.lineTo(dx + direction * 14, dy - 6);
+        context.lineTo(dx + direction * 11, dy + 8);
+        context.lineTo(dx - direction * 2, dy + 7);
+        context.closePath();
+        context.fill();
+        context.stroke();
+      }
+      context.restore();
       context.strokeStyle = '#ffc982';
       context.lineWidth = 2;
       context.beginPath();
