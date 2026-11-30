@@ -191,6 +191,20 @@ export function createRenderer(canvas) {
       context.globalAlpha = 1;
     }
     if (!joint.broken && joint.material === 'steel') {
+      context.save();
+      context.translate(ax, ay);
+      context.rotate(joint.angle);
+      const span = Math.hypot(bx - ax, by - ay);
+      context.strokeStyle = '#41565c';
+      context.lineWidth = 1.4;
+      context.beginPath();
+      for (let start = 4; start + 12 < span; start += 15) {
+        context.moveTo(start, 2.4);
+        context.lineTo(start + 6, -2.4);
+        context.lineTo(start + 12, 2.4);
+      }
+      context.stroke();
+      context.restore();
       const dx = bx - ax;
       const dy = by - ay;
       for (const t of [0.23, 0.77]) {
@@ -205,24 +219,33 @@ export function createRenderer(canvas) {
   function drawCart(x, y) {
     context.save();
     context.translate(x, y);
-    context.fillStyle = '#a57441';
-    context.strokeStyle = '#ffe0a5';
-    context.lineWidth = 1.5;
-    context.fillRect(-15, -17, 30, 19);
-    context.strokeRect(-15, -17, 30, 19);
-    context.beginPath();
-    context.moveTo(-14, -16);
-    context.lineTo(14, 1);
-    context.moveTo(14, -16);
-    context.lineTo(-14, 1);
-    context.stroke();
-    context.fillStyle = '#34393a';
-    context.fillRect(-20, 2, 40, 5);
-    for (const wheel of [-12, 12]) {
+    // A low mill railway wagon carrying three strapped sawlogs.
+    context.fillStyle = '#324349';
+    context.fillRect(-29, -6, 58, 10);
+    for (const [lx, ly] of [[-21, -15], [-16, -28], [-8, -15]]) {
+      context.fillStyle = '#885636';
+      context.fillRect(lx, ly - 6, 35, 12);
+      context.strokeStyle = '#c3894e';
+      context.strokeRect(lx, ly - 6, 35, 12);
+      context.fillStyle = '#efbd77';
       context.beginPath();
-      context.arc(wheel, 8, 4.5, 0, Math.PI * 2);
+      context.ellipse(lx + 35, ly, 4, 6, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.fillStyle = '#43555b';
+    context.fillRect(-7, -34, 4, 27);
+    context.fillStyle = '#f2af53';
+    context.fillRect(-29, -8, 58, 5);
+    for (const wheel of [-20, 20]) {
+      context.fillStyle = '#283338';
+      context.strokeStyle = '#e0d5ba';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(wheel, 6, 6, 0, Math.PI * 2);
       context.fill();
       context.stroke();
+      context.fillStyle = '#cb9257';
+      context.fillRect(wheel - 2, 4, 4, 4);
     }
     context.restore();
   }
@@ -402,6 +425,19 @@ export function createRenderer(canvas) {
       context.fillStyle = '#708b79';
       for (let ripple = 0; ripple < 15; ripple += 1) {
         context.fillRect(337 + ripple * 39 - cameraX, floor + 2 + (ripple % 3) * 6, 17, 1);
+      }
+      // Exposed riverbank layers run behind the masonry abutments.
+      for (const bank of [{ edge: 285, side: -1 }, { edge: 953, side: 1 }]) {
+        const x = bank.edge - cameraX;
+        for (const [depth, color] of [[0, '#817755'], [7, '#8e6348'], [28, '#72523f'], [52, '#574539'], [77, '#413c34']]) {
+          context.fillStyle = color;
+          context.beginPath();
+          context.moveTo(x + bank.side * depth * .22, 496 + depth);
+          context.bezierCurveTo(x + bank.side * 90, 482 + depth, x + bank.side * 150, 508 + depth, x + bank.side * 410, 487 + depth);
+          context.lineTo(x + bank.side * 410, floor + 42);
+          context.lineTo(x + bank.side * 30, floor + 42);
+          context.fill();
+        }
       }
       for (const edge of [330, 910]) {
         const x = edge - cameraX;
