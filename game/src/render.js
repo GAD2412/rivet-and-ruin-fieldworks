@@ -592,6 +592,17 @@ export function createRenderer(canvas) {
       context.font = 'bold 12px ui-monospace, monospace';
       context.fillText('STRIKE DEFLECTED', x + 22, y - 25);
     }
+    if (state.previousFracture && !world.runOrigin?.firstBreak) {
+      const x = state.previousFracture.x - cameraX;
+      const y = state.previousFracture.y;
+      context.strokeStyle = '#ffbc87';
+      context.setLineDash([5, 4]);
+      context.strokeRect(x - 13, y - 13, 26, 26);
+      context.setLineDash([]);
+      context.fillStyle = '#ffe2bc';
+      context.font = 'bold 12px ui-monospace, monospace';
+      context.fillText('PREVIOUS BREAK', x - 45, y + 32);
+    }
     drawBridgeGuide(world, state.mode);
     if (aim && pointer && mode === 'build') {
       context.setLineDash([4, 4]);

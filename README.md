@@ -2,7 +2,7 @@
 
 An original, offline-first engineering sandbox about building field rigs from reclaimed timber, rivet steel, cable, springs, wheels, and pulse jets. Build with the mouse, test under gravity, inspect stressed joints, and revise the frame to clear a sequence of workshop contracts.
 
-![Rivet & Ruin bridge fracturing during a load test](./screenshots/01-cover.jpg)
+![Rivet & Ruin repaired bridge delivering freight after a failed load test](./screenshots/01-cover.jpg)
 
 ## Run
 

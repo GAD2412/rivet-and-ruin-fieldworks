@@ -28,6 +28,7 @@ let eraseMode = false;
 let stressVisible = true;
 let mode = 'build';
 let standardConditions = true;
+let failedBridge = null;
 const records = readRecords();
 let slow = false;
 let simulationScale = 1;
@@ -101,6 +102,7 @@ function closeReport() {
 }
 
 function resetWorkshop() {
+  failedBridge = null;
   mode = 'build';
   controls = { drive: 0, boost: false };
   accumulator = 0;
@@ -200,6 +202,15 @@ function finishSimulation(state) {
     ? `${contract.title} passed. ${evaluation.stars} stars · ${evaluation.cost} / ${contract.budget} credits · peak joint load ${Math.round(evaluation.peakLoad * 100)}%.${newRecord ? ' New workshop record.' : ' Try a cheaper build or reduce peak strain.'}`
     : fracture ? `Member ${fracture.a + 1}–${fracture.b + 1} reached ${Math.round(fracture.load * 100)}% load with the cart ${Math.round(fracture.cartX - world.runOrigin.x)} units into the span. Support the deck from the crown, then run the same load.`
     : `Progress: ${Math.round(evaluation.progress)} / ${evaluation.target}. ${world.brokenJoints.length} member(s) broke. ${criticalMember()} Edit the design and run again.`;
+  if (contract.kind === 'bridge' && standardConditions) {
+    if (state === 'failed' && fracture) {
+      failedBridge = { fracture, distance: world.stats.distance, cost: evaluation.cost, peak: evaluation.peakLoad };
+    } else if (passed && failedBridge) {
+      const gain = Math.round(world.stats.distance - failedBridge.distance);
+      ui['result-title'].textContent = 'Span repaired · Freight delivered';
+      ui['result-copy'].textContent = `Travel ${Math.round(failedBridge.distance)} → ${Math.round(world.stats.distance)} m (${gain >= 0 ? '+' : ''}${gain}). Build ${failedBridge.cost} → ${evaluation.cost} cr. Peak strain ${Math.round(failedBridge.peak * 100)}% → ${Math.round(evaluation.peakLoad * 100)}%.`;
+    }
+  }
   ui.result.classList.toggle('dock-report', contract.kind === 'salvage');
   ui.result.classList.add('show');
   audio[passed ? 'win' : 'impact']();
@@ -474,7 +485,13 @@ function takeScreenshotScene() {
     world = createWorld(contract);
     buildStarter(world, contract);
   } else if (shot === 'result') {
-    buildStarter(world, contract);
+    startSimulation();
+    for (let i = 0; i < 3000 && world.stats.result === 'simulating'; i++) world.step(STEP);
+    finishSimulation(world.stats.result);
+    editRun();
+    const crown = world.nodes.findIndex(node => node.tag === 'brace');
+    const deck = world.nodes.findIndex(node => node.tag === 'deck');
+    world.connect(crown, deck, 'steel');
   }
   startSimulation();
   controls = { drive: shot === 'flight' ? 1 : 0, boost: shot === 'flight' };
@@ -517,7 +534,7 @@ function frame(time) {
     }
     if (controls.boost && Math.random() < 0.08) audio.boost();
   }
-  renderer.draw(world, { controls, mode });
+  renderer.draw(world, { controls, mode, previousFracture: failedBridge?.fracture });
   shotFrameCount += 1;
   if (shot && shotFrameCount > 4) window.__shotReady = true;
   updateHud();
